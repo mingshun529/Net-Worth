@@ -11,6 +11,12 @@ Needs macOS 14+ and Swift (Xcode or the Command Line Tools: `xcode-select --inst
 open "Net Worth.app"
 ```
 
+## Where your data is saved
+
+`~/Library/Application Support/NetWorthTracker/portfolio.json` (or **File → Show Data File in Finder**).
+
+It holds your holdings plus one snapshot of your totals per day, which the charts will use later. The file stays on your Mac and is never part of this repository. Back it up if you care about your history.
+
 ## Run the tests
 
 Needs the full Xcode (the Command Line Tools alone can't run Swift tests).
@@ -25,9 +31,11 @@ swift test
 Sources/
 ├── NetWorthCore/          Data models and calculations. No UI code.
 │   ├── Models/            PortfolioItem protocol, StockHolding, BondHolding,
-│   │                      CashAccount, Debt, ItemKind, PortfolioSection
+│   │                      CashAccount, Debt, ItemKind, PortfolioSection,
+│   │                      NetWorthSnapshot/History, SavedData (file format)
 │   ├── Portfolio.swift    All items, totals, net worth, P&L
-│   └── Services/          Storage behind a protocol (PortfolioRepository)
+│   └── Services/          Storage behind a protocol (PortfolioRepository),
+│                          FilePortfolioRepository saves JSON to disk
 └── NetWorth/              The Mac app. Screens only.
     ├── App/               Entry point; connects store and repository
     ├── Stores/            PortfolioStore: what the screens read and change
@@ -47,7 +55,7 @@ Rules that keep it easy to maintain:
 
 - [x] Step 1: App window
 - [x] Step 2: Add and list holdings (sidebar sections, forms, unrealized P&L)
-- [ ] Step 3: Save data on this Mac, plus daily snapshots
+- [x] Step 3: Save data on this Mac, plus daily snapshots
 - [ ] Step 4: Overview: net worth cards and stock P&L
 - [ ] Step 5: Settings screen with Keychain for API keys
 - [ ] Step 6: Live prices, including today's P&L

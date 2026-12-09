@@ -1,4 +1,5 @@
 import SwiftUI
+import AppKit
 import NetWorthCore
 
 // The starting point of the app. `@main` tells macOS to run this first.
@@ -6,9 +7,12 @@ import NetWorthCore
 // the store gets a repository, and the screens get the store.
 @main
 struct NetWorthApp: App {
-    // Step 2: data lives in memory only.
-    // Step 3 swaps this one line for a repository that saves to a file.
-    @StateObject private var store = PortfolioStore(repository: InMemoryPortfolioRepository())
+    /// Saves to ~/Library/Application Support/NetWorthTracker/portfolio.json
+    private static let repository = FilePortfolioRepository(
+        fileURL: FilePortfolioRepository.applicationSupportFile()
+    )
+
+    @StateObject private var store = PortfolioStore(repository: NetWorthApp.repository)
 
     var body: some Scene {
         WindowGroup("Net Worth") {
@@ -17,5 +21,13 @@ struct NetWorthApp: App {
                 .frame(minWidth: 900, minHeight: 560)
         }
         .defaultSize(width: 1150, height: 720)
+        .commands {
+            CommandGroup(after: .newItem) {
+                Divider()
+                Button("Show Data File in Finder") {
+                    NSWorkspace.shared.activateFileViewerSelecting([Self.repository.fileURL])
+                }
+            }
+        }
     }
 }
