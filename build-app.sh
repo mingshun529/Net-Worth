@@ -32,6 +32,11 @@ cat > "$APP/Contents/Info.plist" <<'PLIST'
 </plist>
 PLIST
 
-# 4. Sign it locally so macOS will open it on this Mac.
+# 4. Remove hidden file labels (extended attributes). Folders synced by
+#    iCloud, like Desktop, add Finder/iCloud labels that codesign rejects
+#    ("resource fork, Finder information, or similar detritus not allowed").
+xattr -cr "$APP"
+
+# 5. Sign it locally so macOS will open it on this Mac.
 codesign --force --sign - "$APP"
 echo "Built: $(pwd)/$APP"
