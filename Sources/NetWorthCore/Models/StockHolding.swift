@@ -1,6 +1,7 @@
 import Foundation
 
-/// A stock, ETF or crypto position: something with a ticker and a quantity.
+/// A stock, ETF or crypto position. Shares, cost and P&L are worked out
+/// from its `trades`, the same way a broker does.
 public struct StockHolding: PortfolioItem {
     public enum AssetType: String, Codable, CaseIterable, Sendable {
         case stock
@@ -24,10 +25,9 @@ public struct StockHolding: PortfolioItem {
     /// Market symbol, e.g. "AAPL" or "BTC-USD".
     public var ticker: String
     public var assetType: AssetType
-    public var shares: Decimal
-    /// Average price paid per share.
-    public var averageCost: Decimal
-    /// Latest price per share. Typed in for now; live prices come in Step 6.
+    /// Every buy, sell and dividend, in the order they were entered.
+    public var trades: [Trade]
+    /// Latest price per share.
     public var currentPrice: Decimal
 
     public init(
@@ -35,43 +35,75 @@ public struct StockHolding: PortfolioItem {
         name: String,
         ticker: String,
         assetType: AssetType = .stock,
-        shares: Decimal,
-        averageCost: Decimal,
+        trades: [Trade] = [],
         currentPrice: Decimal
     ) {
         self.id = id
         self.name = name
         self.ticker = ticker
         self.assetType = assetType
-        self.shares = shares
-        self.averageCost = averageCost
+        self.trades = trades
         self.currentPrice = currentPrice
     }
 
-    public init() {
-        self.init(name: "", ticker: "", shares: 0, averageCost: 0, currentPrice: 0)
+    /// A holding that starts with a single buy, e.g. for quick entry.
+    public init(
+        id: UUID = UUID(),
+        name: String,
+        ticker: String,
+        assetType: AssetType = .stock,
+        shares: Decimal,
+        averageCost: Decimal,
+        currentPrice: Decimal,
+        boughtOn date: Date = Calendar.current.startOfDay(for: .now)
+    ) {
+        let trades = shares > 0 ? [Trade.buy(shares, at: averageCost, on: date)] : []
+        self.init(id: id, name: name, ticker: ticker, assetType: assetType, trades: trades, currentPrice: currentPrice)
     }
 
-    // MARK: Calculations
+    public init() {
+        self.init(name: "", ticker: "", currentPrice: 0)
+    }
+
+    // MARK: Position
+
+    /// Shares, cost, realized and unrealized P&L, using a cost-basis method.
+    public func position(_ method: CostBasisMethod) -> PositionSummary {
+        PositionCalculator.summarize(trades, method: method)
+    }
+
+    /// Shares held now (the same whichever cost-basis method is used).
+    public var shares: Decimal { position(.fifo).shares }
 
     public var value: Decimal { shares * currentPrice }
 
-    /// Total amount paid for the shares you hold.
-    public var costBasis: Decimal { shares * averageCost }
+    /// True when every share has been sold. Its realized P&L still counts.
+    public var isClosed: Bool { !trades.isEmpty && shares == 0 }
 
-    /// Gain or loss on shares you still hold (not sold yet).
-    public var unrealizedPnL: Decimal { value - costBasis }
+    // MARK: Changing trades
 
-    /// Unrealized P&L as a fraction of cost (0.25 = +25%). Nil when cost is 0.
-    public var unrealizedPnLPercent: Decimal? {
-        costBasis == 0 ? nil : unrealizedPnL / costBasis
+    /// Adds a trade, or replaces the one with the same id.
+    public mutating func upsert(_ trade: Trade) {
+        if let index = trades.firstIndex(where: { $0.id == trade.id }) {
+            trades[index] = trade
+        } else {
+            trades.append(trade)
+        }
     }
+
+    public mutating func removeTrade(id: UUID) {
+        trades.removeAll { $0.id == id }
+    }
+
+    // MARK: Checks
 
     public var validationProblems: [String] {
         var problems: [String] = []
         if !hasName { problems.append("Enter a name") }
-        if shares <= 0 { problems.append("Enter how many shares you own") }
-        if averageCost < 0 || currentPrice < 0 { problems.append("Prices can't be negative") }
+        if trades.isEmpty { problems.append("Add at least one trade") }
+        if currentPrice < 0 { problems.append("Price can't be negative") }
+        problems += trades.flatMap(\.validationProblems)
+        problems += position(.fifo).problems
         return problems
     }
 

@@ -37,7 +37,7 @@ struct StockPnLPanel: View {
 
     @ViewBuilder
     private func performer(_ title: String, _ stock: StockHolding?) -> some View {
-        if let stock, let percent = stock.unrealizedPnLPercent {
+        if let stock, let percent = portfolio.position(of: stock).unrealizedPnLPercent(at: stock.currentPrice) {
             LabeledContent(title) {
                 HStack(spacing: 6) {
                     Text(stock.ticker.isEmpty ? stock.name : stock.ticker)

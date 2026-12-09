@@ -15,11 +15,13 @@ open "Net Worth.app"
 
 `~/Library/Application Support/NetWorthTracker/portfolio.json` (or **File → Show Data File in Finder**).
 
-It holds your holdings plus one snapshot of your totals per day, which the charts will use later. The file stays on your Mac and is never part of this repository. Back it up if you care about your history.
+It holds your holdings (stocks as a list of trades) plus one snapshot of your totals per day, which the charts will use later. The file stays on your Mac and is never part of this repository. Back it up if you care about your history.
 
 ## Stock search and prices
 
 The Add stock form searches Yahoo Finance as you type and fills in the name, ticker, type and latest price. No API key is needed. Only your search text and ticker symbols are sent to Yahoo, never your amounts. These are Yahoo's public web endpoints rather than an official API, so they may change; the source sits behind `MarketDataProvider` and can be swapped in `NetWorthApp.swift`.
+
+When the file format changes, the app upgrades your file on first launch and keeps the old one as `portfolio-v<N>-backup.json` in the same folder.
 
 ## Run the tests
 
@@ -35,9 +37,13 @@ swift test
 Sources/
 ├── NetWorthCore/          Data models and calculations. No UI code.
 │   ├── Models/            PortfolioItem protocol, StockHolding, BondHolding,
-│   │                      CashAccount, Debt, ItemKind, PortfolioSection,
+│   │                      CashAccount, Debt, Trade, ItemKind, PortfolioSection,
 │   │                      NetWorthSnapshot/History, SavedData (file format)
-│   ├── Portfolio.swift    All items, totals, net worth, P&L
+│   ├── Positions/         Trades → position: PositionCalculator,
+│   │                      FIFO and average cost (strategy pattern)
+│   ├── Migrations/        Reads older save-file formats
+│   ├── Portfolio.swift    All items, totals, net worth
+│   ├── Portfolio+Stocks.swift    Realized, unrealized, total return
 │   ├── Portfolio+Insights.swift  Overview numbers: allocation, top
 │   │                      holdings, best/worst stock, interest
 │   ├── Services/          Storage behind a protocol (PortfolioRepository),
@@ -68,9 +74,8 @@ Rules that keep it easy to maintain:
 - [x] Step 3: Save data on this Mac, plus daily snapshots
 - [x] Step 4: Overview: net worth cards and stock P&L
 - [x] Step 5: Stock search and auto-filled price in the Add form (Yahoo)
-- [ ] Step 6: Refresh prices, "last updated", and today's P&L
-- [ ] Step 7: Charts: net worth curve and P&L curve
-- [ ] Step 8: Settings and Keychain (for keyed APIs like Finnhub or FRED)
-- [ ] Step 9: Bonds and interest rates
-- [ ] Later: Transactions for realized P&L and backfilled history
-- [ ] Later: Automatic bank balances
+- [x] Step 6: Trades engine: buys, sells, dividends; FIFO and average cost; realized P&L and total return
+- [ ] Step 7: Stock detail page, Add trade form, realized P&L on the Overview
+- [ ] Step 8: Refresh prices, "last updated", and today's P&L
+- [ ] Step 9: Charts: net worth curve and P&L curve
+- [ ] Later: Import trades from a broker CSV, Settings and Keychain, bonds and rates, automatic bank balances

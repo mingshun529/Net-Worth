@@ -46,13 +46,18 @@ public final class FilePortfolioRepository: PortfolioRepository {
         let data = try Data(contentsOf: fileURL)
 
         // Refuse files from a newer app version rather than damaging them.
-        if let header = try? Self.decoder.decode(VersionHeader.self, from: data),
-           header.version > SavedData.currentVersion {
-            throw LoadError.newerVersion(header.version)
+        let version = SavedDataMigrator.version(of: data, decoder: Self.decoder)
+        if version > SavedData.currentVersion {
+            throw LoadError.newerVersion(version)
         }
 
         do {
-            return try Self.decoder.decode(SavedData.self, from: data)
+            let saved = try SavedDataMigrator.decode(data, decoder: Self.decoder)
+            // Keep a copy of the old file before it's saved in the new format.
+            if version < SavedData.currentVersion {
+                keepCopy(of: data, version: version)
+            }
+            return saved
         } catch {
             // Move the bad file aside so the next save can't overwrite it.
             let backup = backupURL()
@@ -74,8 +79,13 @@ public final class FilePortfolioRepository: PortfolioRepository {
 
     // MARK: Helpers
 
-    private struct VersionHeader: Decodable {
-        let version: Int
+    /// Saves "portfolio-v1-backup.json" next to the data file (once).
+    private func keepCopy(of data: Data, version: Int) {
+        let name = fileURL.deletingPathExtension().lastPathComponent
+        let copyURL = fileURL.deletingLastPathComponent()
+            .appendingPathComponent("\(name)-v\(version)-backup.json")
+        guard !fileManager.fileExists(atPath: copyURL.path) else { return }
+        try? data.write(to: copyURL, options: .atomic)
     }
 
     private func backupURL() -> URL {

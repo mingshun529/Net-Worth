@@ -103,16 +103,16 @@ struct LenientNumberTests {
 }
 
 struct StockValidationTests {
-    @Test func needsNameAndShares() {
+    @Test func needsNameAndATrade() {
         let blank = StockHolding()
 
-        #expect(blank.validationProblems == ["Enter a name", "Enter how many shares you own"])
+        #expect(blank.validationProblems == ["Enter a name", "Add at least one trade"])
     }
 
     @Test func rejectsNegativePrices() {
         let stock = StockHolding(name: "X", ticker: "X", shares: 1, averageCost: -5, currentPrice: 10)
 
-        #expect(stock.validationProblems == ["Prices can't be negative"])
+        #expect(stock.validationProblems == ["Price can't be negative"])
     }
 
     @Test func completeStockIsValid() {

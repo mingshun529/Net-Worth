@@ -9,17 +9,21 @@ public struct Portfolio: Codable, Equatable {
     public var bonds: [BondHolding]
     public var cashAccounts: [CashAccount]
     public var debts: [Debt]
+    /// How the cost of sold shares is worked out. FIFO matches most brokers.
+    public var costBasisMethod: CostBasisMethod
 
     public init(
         stocks: [StockHolding] = [],
         bonds: [BondHolding] = [],
         cashAccounts: [CashAccount] = [],
-        debts: [Debt] = []
+        debts: [Debt] = [],
+        costBasisMethod: CostBasisMethod = .fifo
     ) {
         self.stocks = stocks
         self.bonds = bonds
         self.cashAccounts = cashAccounts
         self.debts = debts
+        self.costBasisMethod = costBasisMethod
     }
 
     // MARK: Reading
@@ -65,16 +69,7 @@ public struct Portfolio: Codable, Equatable {
 
     public var netWorth: Decimal { totalAssets - totalDebts }
 
-    // MARK: Stock P&L
-
-    public var stockCostBasis: Decimal { stocks.sum { $0.costBasis } }
-
-    public var stockUnrealizedPnL: Decimal { stocks.sum { $0.unrealizedPnL } }
-
-    /// Unrealized P&L as a fraction of cost (0.25 = +25%). Nil when cost is 0.
-    public var stockUnrealizedPnLPercent: Decimal? {
-        stockCostBasis == 0 ? nil : stockUnrealizedPnL / stockCostBasis
-    }
+    // Stock P&L (realized, unrealized, total return) is in Portfolio+Stocks.swift.
 
     // MARK: Interest
 
