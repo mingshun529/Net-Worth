@@ -26,6 +26,12 @@ struct StockPnLPanel: View {
                         .font(.title2.weight(.semibold))
                 }
                 Divider()
+                if let today = portfolio.stockTodayPnL {
+                    LabeledContent("Today") {
+                        PnLText(amount: today, percent: portfolio.stockTodayPnLPercent)
+                    }
+                    .help("Change since the previous close, for stocks you hold")
+                }
                 LabeledContent("Realized") { PnLText(amount: portfolio.stockRealizedPnL) }
                 LabeledContent("Unrealized") { PnLText(amount: portfolio.stockUnrealizedPnL) }
                 if portfolio.stockDividends != 0 {

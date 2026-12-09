@@ -15,7 +15,10 @@ struct NetWorthApp: App {
     /// Where stock search and prices come from. Swap this line to change source.
     private static let marketData: any MarketDataProvider = YahooMarketDataProvider()
 
-    @StateObject private var store = PortfolioStore(repository: NetWorthApp.repository)
+    @StateObject private var store = PortfolioStore(
+        repository: NetWorthApp.repository,
+        marketData: NetWorthApp.marketData
+    )
 
     var body: some Scene {
         WindowGroup("Net Worth") {
@@ -28,6 +31,10 @@ struct NetWorthApp: App {
         .commands {
             CommandGroup(after: .newItem) {
                 Divider()
+                Button("Refresh Prices") {
+                    Task { await store.refreshPrices() }
+                }
+                .keyboardShortcut("r", modifiers: .command)
                 Button("Show Data File in Finder") {
                     NSWorkspace.shared.activateFileViewerSelecting([Self.repository.fileURL])
                 }

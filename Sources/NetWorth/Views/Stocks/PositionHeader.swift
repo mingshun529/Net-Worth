@@ -25,6 +25,13 @@ struct PositionHeader: View {
                     Text(price.currency)
                         .font(.system(size: 26, weight: .semibold, design: .rounded))
                         .monospacedDigit()
+                    TodayChangeText(amount: stock.todayChange, percent: stock.todayChangePercent)
+                        .font(.callout)
+                    if let updated = stock.priceUpdatedAt {
+                        Text("Updated \(updated.formatted(date: .abbreviated, time: .shortened))")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
                     Picker("Cost method", selection: $method) {
                         Text("FIFO").tag(CostBasisMethod.fifo)
                         Text("Average").tag(CostBasisMethod.average)

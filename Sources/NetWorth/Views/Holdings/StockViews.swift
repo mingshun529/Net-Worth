@@ -31,6 +31,9 @@ struct StockListView: View {
         let portfolio = store.portfolio
         return HStack(spacing: 28) {
             LabeledContent("Value", value: portfolio.total(of: .stock).currency)
+            if let today = portfolio.stockTodayPnL {
+                LabeledContent("Today") { PnLText(amount: today, percent: portfolio.stockTodayPnLPercent) }
+            }
             LabeledContent("Unrealized") { PnLText(amount: portfolio.stockUnrealizedPnL) }
             LabeledContent("Realized") { PnLText(amount: portfolio.stockRealizedPnL) }
             LabeledContent("Total return") {
@@ -54,6 +57,14 @@ struct StockListView: View {
                 .width(min: 70, ideal: 90)
             TableColumn("Value", value: \.value) { Text($0.value.currency).monospacedDigit().fontWeight(.medium) }
                 .width(min: 80, ideal: 100)
+            TableColumn("Today", value: \.todaySort) { row in
+                if let today = row.stock.todayChange {
+                    PnLText(amount: today, percent: row.stock.todayChangePercent)
+                } else {
+                    Text("—").foregroundStyle(.secondary)
+                }
+            }
+            .width(min: 90, ideal: 130)
             TableColumn("Unrealized", value: \.unrealized) { PnLText(amount: $0.unrealized) }
                 .width(min: 80, ideal: 100)
             TableColumn("Realized", value: \.realized) { PnLText(amount: $0.realized) }
@@ -90,6 +101,7 @@ struct StockRow: Identifiable {
     var price: Decimal { stock.currentPrice }
     var value: Decimal { stock.value }
     var unrealized: Decimal { position.unrealizedPnL(at: price) }
+    var todaySort: Decimal { stock.todayChange ?? 0 }
     var realized: Decimal { position.realizedPnL }
     var totalReturn: Decimal { position.totalReturn(at: price) }
     var totalReturnPercent: Decimal? { position.totalReturnPercent(at: price) }
@@ -234,7 +246,7 @@ struct StockForm: View {
             let quote = try await marketData.quote(for: ticker)
             // Ignore the answer if the ticker was changed while waiting.
             guard draft.ticker.trimmingCharacters(in: .whitespaces).uppercased() == ticker else { return }
-            draft.currentPrice = quote.price
+            draft.apply(quote, fetchedAt: .now)
             priceStatus = .loaded(quote)
         } catch {
             priceStatus = .failed(error.localizedDescription)
