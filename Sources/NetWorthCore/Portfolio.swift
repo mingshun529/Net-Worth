@@ -11,6 +11,15 @@ public struct Portfolio: Codable, Equatable {
     public var debts: [Debt]
     /// How the cost of sold shares is worked out. FIFO matches most brokers.
     public var costBasisMethod: CostBasisMethod
+    /// Tax withheld on dividends (0.3 = 30%). Nil means the default, 30%:
+    /// the US rate for investors outside the US without a tax treaty.
+    /// Optional so files saved before this setting still load.
+    public var dividendTaxRate: Decimal?
+
+    public static let defaultDividendTaxRate = Decimal(string: "0.3")!
+
+    /// The tax rate in use (the default when not set).
+    public var effectiveDividendTaxRate: Decimal { dividendTaxRate ?? Self.defaultDividendTaxRate }
 
     public init(
         stocks: [StockHolding] = [],

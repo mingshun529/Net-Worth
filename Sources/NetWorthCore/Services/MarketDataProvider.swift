@@ -54,6 +54,30 @@ public struct DailyClose: Equatable, Sendable {
     }
 }
 
+/// A dividend: the ex-dividend date (you must own shares before this day)
+/// and the amount per share.
+public struct DividendEvent: Equatable, Sendable {
+    public let exDate: Date
+    public let amountPerShare: Decimal
+
+    public init(exDate: Date, amountPerShare: Decimal) {
+        self.exDate = exDate
+        self.amountPerShare = amountPerShare
+    }
+}
+
+/// Past closing prices and dividends for one ticker, oldest first.
+/// Both are in each day's share terms (not adjusted for later splits).
+public struct PriceHistory: Equatable, Sendable {
+    public var closes: [DailyClose]
+    public var dividends: [DividendEvent]
+
+    public init(closes: [DailyClose] = [], dividends: [DividendEvent] = []) {
+        self.closes = closes
+        self.dividends = dividends
+    }
+}
+
 public enum MarketDataError: LocalizedError, Equatable {
     case symbolNotFound(String)
     case noConnection
@@ -79,10 +103,10 @@ public protocol MarketDataProvider: Sendable {
     /// The latest price for a ticker.
     func quote(for symbol: String) async throws -> Quote
 
-    /// Daily closing prices between two dates, oldest first. Each price is
-    /// in that day's share terms (not adjusted for later stock splits), so
-    /// it can be multiplied by the shares held on that day.
-    func dailyCloses(for symbol: String, from start: Date, to end: Date) async throws -> [DailyClose]
+    /// Daily closing prices and dividends between two dates, oldest first.
+    /// Both are in each day's share terms (not adjusted for later stock
+    /// splits), so they can be multiplied by the shares held on that day.
+    func priceHistory(for symbol: String, from start: Date, to end: Date) async throws -> PriceHistory
 }
 
 extension Decimal {

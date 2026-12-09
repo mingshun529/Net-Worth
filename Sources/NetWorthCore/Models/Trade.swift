@@ -31,6 +31,9 @@ public struct Trade: Identifiable, Codable, Hashable {
     /// Broker fee or commission, if any.
     public var fee: Decimal
     public var note: String
+    /// Set on dividends the app adds automatically ("TICKER|ex-date"), so
+    /// they can be updated without creating duplicates. Nil for your own entries.
+    public var autoKey: String?
 
     public init(
         id: UUID = UUID(),
@@ -40,7 +43,8 @@ public struct Trade: Identifiable, Codable, Hashable {
         price: Decimal = 0,
         amount: Decimal = 0,
         fee: Decimal = 0,
-        note: String = ""
+        note: String = "",
+        autoKey: String? = nil
     ) {
         self.id = id
         self.kind = kind
@@ -50,7 +54,11 @@ public struct Trade: Identifiable, Codable, Hashable {
         self.amount = amount
         self.fee = fee
         self.note = note
+        self.autoKey = autoKey
     }
+
+    /// True for dividends the app added automatically.
+    public var isAutomatic: Bool { autoKey != nil }
 
     // MARK: Shortcuts, e.g. `.buy(10, at: 150, on: date)`
 
