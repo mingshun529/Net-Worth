@@ -47,7 +47,7 @@ struct DebtForm: View {
         FormSheet(
             title: isNew ? "Add debt" : "Edit debt",
             isNew: isNew,
-            canSave: draft.isValid,
+            problem: draft.validationProblems.first,
             onSave: { store.save(draft) },
             onDelete: { store.delete(ids: [draft.id]) }
         ) {
@@ -55,8 +55,8 @@ struct DebtForm: View {
                 ForEach(Debt.DebtType.allCases, id: \.self) { Text($0.title).tag($0) }
             }
             TextField("Name", text: $draft.name, prompt: Text("Car loan"))
-            TextField("Amount owed (USD)", value: $draft.amountOwed, format: .number)
-            TextField("Interest rate (%)", value: $draft.interestRate, format: .number)
+            TextField("Amount owed (USD)", value: $draft.amountOwed, format: .lenientNumber)
+            TextField("Interest rate (%)", value: $draft.interestRate, format: .lenientNumber)
             Section {
                 LabeledContent("Interest cost per year", value: draft.annualInterestCost.currency)
             }

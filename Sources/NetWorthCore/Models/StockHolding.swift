@@ -2,7 +2,7 @@ import Foundation
 
 /// A stock, ETF or crypto position: something with a ticker and a quantity.
 public struct StockHolding: PortfolioItem {
-    public enum AssetType: String, Codable, CaseIterable {
+    public enum AssetType: String, Codable, CaseIterable, Sendable {
         case stock
         case etf
         case crypto
@@ -65,6 +65,14 @@ public struct StockHolding: PortfolioItem {
     /// Unrealized P&L as a fraction of cost (0.25 = +25%). Nil when cost is 0.
     public var unrealizedPnLPercent: Decimal? {
         costBasis == 0 ? nil : unrealizedPnL / costBasis
+    }
+
+    public var validationProblems: [String] {
+        var problems: [String] = []
+        if !hasName { problems.append("Enter a name") }
+        if shares <= 0 { problems.append("Enter how many shares you own") }
+        if averageCost < 0 || currentPrice < 0 { problems.append("Prices can't be negative") }
+        return problems
     }
 
     public func normalized() -> StockHolding {

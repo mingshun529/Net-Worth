@@ -62,13 +62,13 @@ struct BondForm: View {
         FormSheet(
             title: isNew ? "Add bond" : "Edit bond",
             isNew: isNew,
-            canSave: draft.isValid,
+            problem: draft.validationProblems.first,
             onSave: { store.save(draft) },
             onDelete: { store.delete(ids: [draft.id]) }
         ) {
             TextField("Name", text: $draft.name, prompt: Text("US Treasury 2030"))
-            TextField("Value (USD)", value: $draft.amount, format: .number)
-            TextField("Coupon rate (%)", value: $draft.couponRate, format: .number)
+            TextField("Value (USD)", value: $draft.amount, format: .lenientNumber)
+            TextField("Coupon rate (%)", value: $draft.couponRate, format: .lenientNumber)
             Toggle("Has a maturity date", isOn: hasMaturity)
             if draft.maturityDate != nil {
                 DatePicker("Matures on", selection: maturity, displayedComponents: .date)

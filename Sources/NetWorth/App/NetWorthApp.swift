@@ -12,12 +12,16 @@ struct NetWorthApp: App {
         fileURL: FilePortfolioRepository.applicationSupportFile()
     )
 
+    /// Where stock search and prices come from. Swap this line to change source.
+    private static let marketData: any MarketDataProvider = YahooMarketDataProvider()
+
     @StateObject private var store = PortfolioStore(repository: NetWorthApp.repository)
 
     var body: some Scene {
         WindowGroup("Net Worth") {
             RootView()
                 .environmentObject(store)
+                .environment(\.marketData, Self.marketData)
                 .frame(minWidth: 900, minHeight: 560)
         }
         .defaultSize(width: 1150, height: 720)
