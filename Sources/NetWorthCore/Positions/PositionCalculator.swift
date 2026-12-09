@@ -26,7 +26,7 @@ public enum PositionCalculator {
                 let proceeds = sold * trade.price - trade.fee
                 let cost = tracker.remove(shares: sold)
                 summary.realizedGains.append(
-                    RealizedGain(date: trade.date, shares: sold, proceeds: proceeds, cost: cost)
+                    RealizedGain(tradeID: trade.id, date: trade.date, shares: sold, proceeds: proceeds, cost: cost)
                 )
                 summary.netInvested -= proceeds
 
@@ -43,7 +43,7 @@ public enum PositionCalculator {
     }
 
     /// Oldest first. Trades on the same day keep the order they were entered.
-    static func inDateOrder(_ trades: [Trade]) -> [Trade] {
+    public static func inDateOrder(_ trades: [Trade]) -> [Trade] {
         trades.enumerated()
             .sorted { ($0.element.date, $0.offset) < ($1.element.date, $1.offset) }
             .map(\.element)

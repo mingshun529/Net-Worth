@@ -1,7 +1,8 @@
 import SwiftUI
 import NetWorthCore
 
-/// Your five largest stock positions, with a link to the full list.
+/// Your five largest stock positions with unrealized, realized and total
+/// return, plus a link to the full list.
 struct TopHoldingsPanel: View {
     let portfolio: Portfolio
     let onSeeAll: () -> Void
@@ -19,19 +20,20 @@ struct TopHoldingsPanel: View {
                 GridRow {
                     header("Holding")
                     header("Value").gridColumnAlignment(.trailing)
-                    header("Of assets").gridColumnAlignment(.trailing)
-                    header("P&L").gridColumnAlignment(.trailing)
+                    header("Unrealized").gridColumnAlignment(.trailing)
+                    header("Realized").gridColumnAlignment(.trailing)
+                    header("Total return").gridColumnAlignment(.trailing)
                 }
                 Divider()
                 ForEach(portfolio.largestStocks(limit: limit)) { stock in
+                    let position = portfolio.position(of: stock)
                     GridRow {
                         NameCell(name: stock.name, detail: stock.ticker)
                         Text(stock.value.currency).monospacedDigit()
-                        Text(portfolio.shareOfAssets(stock.value)?.percent ?? "—")
-                            .foregroundStyle(.secondary)
-                            .monospacedDigit()
-                        PnLText(amount: portfolio.position(of: stock).unrealizedPnL(at: stock.currentPrice),
-                                percent: portfolio.position(of: stock).unrealizedPnLPercent(at: stock.currentPrice))
+                        PnLText(amount: position.unrealizedPnL(at: stock.currentPrice))
+                        PnLText(amount: position.realizedPnL)
+                        PnLText(amount: position.totalReturn(at: stock.currentPrice),
+                                percent: position.totalReturnPercent(at: stock.currentPrice))
                     }
                 }
             }

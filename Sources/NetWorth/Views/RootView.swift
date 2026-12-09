@@ -20,7 +20,7 @@ struct RootView: View {
             case .overview:
                 OverviewView(open: { destination = $0 })
             case .list(.stock):
-                StockListView()
+                StocksScreen()
             case .list(.bond):
                 BondListView()
             case .list(.cash):

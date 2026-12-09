@@ -3,10 +3,12 @@ import Foundation
 /// One buy, sell or dividend for a stock, like a line in your broker's
 /// trade history. A stock's shares, cost and P&L are all worked out from these.
 public struct Trade: Identifiable, Codable, Hashable {
-    public enum Kind: String, Codable, CaseIterable, Sendable {
+    public enum Kind: String, Codable, CaseIterable, Identifiable, Sendable {
         case buy
         case sell
         case dividend
+
+        public var id: String { rawValue }
 
         public var title: String {
             switch self {

@@ -195,6 +195,25 @@ struct PositionRulesTests {
         #expect(stock.validationProblems[0].contains("only had"))
     }
 
+    @Test func eachSaleKnowsItsGain() {
+        let sale = Trade.sell(1, at: 250, on: day("2026-03-01"))
+        let trades: [Trade] = [.buy(2, at: 100, on: day("2026-01-01")), sale]
+        let position = PositionCalculator.summarize(trades, method: .fifo)
+
+        #expect(position.realizedGain(forTrade: sale.id)?.gain == 150)
+        #expect(position.realizedGain(forTrade: trades[0].id) == nil)
+    }
+
+    @Test func newestFirstOrderForTheTradeList() {
+        let trades: [Trade] = [
+            .buy(1, at: 1, on: day("2026-03-01"), note: "c"),
+            .buy(1, at: 1, on: day("2026-01-01"), note: "a"),
+            .buy(1, at: 1, on: day("2026-02-01"), note: "b"),
+        ]
+
+        #expect(PositionCalculator.inDateOrder(trades).map(\.note) == ["a", "b", "c"])
+    }
+
     @Test func addAndRemoveTradesThroughPortfolio() {
         let stock = StockHolding(name: "X", ticker: "X", shares: 1, averageCost: 10, currentPrice: 10)
         var portfolio = Portfolio(stocks: [stock])

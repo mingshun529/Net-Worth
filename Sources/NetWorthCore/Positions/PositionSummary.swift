@@ -2,6 +2,8 @@ import Foundation
 
 /// Profit or loss from one sale.
 public struct RealizedGain: Equatable {
+    /// The sell trade this gain came from.
+    public let tradeID: UUID
     public let date: Date
     public let shares: Decimal
     /// Cash received, after fees.
@@ -10,6 +12,13 @@ public struct RealizedGain: Equatable {
     public let cost: Decimal
 
     public var gain: Decimal { proceeds - cost }
+}
+
+extension PositionSummary {
+    /// The realized gain from one sell trade, if it's a sale.
+    public func realizedGain(forTrade id: UUID) -> RealizedGain? {
+        realizedGains.first { $0.tradeID == id }
+    }
 }
 
 /// A dividend received.

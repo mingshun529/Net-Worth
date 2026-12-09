@@ -29,7 +29,7 @@ struct OverviewView: View {
                             StockPnLPanel(portfolio: portfolio, onOpenStocks: { open(.list(.stock)) })
                             InterestPanel(portfolio: portfolio)
                         }
-                        if !portfolio.stocks.isEmpty {
+                        if !portfolio.openStocks.isEmpty {
                             TopHoldingsPanel(portfolio: portfolio, onSeeAll: { open(.list(.stock)) })
                         }
                         historyNote

@@ -59,6 +59,29 @@ final class PortfolioStore: ObservableObject {
         portfolio.contains(id: id)
     }
 
+    // MARK: Trades
+
+    /// Adds a trade to a stock, or updates it if it already exists.
+    func saveTrade(_ trade: Trade, inStock stockID: UUID) {
+        portfolio.upsertTrade(trade, inStock: stockID)
+        persist()
+    }
+
+    func deleteTrades(ids: Set<UUID>) {
+        guard !ids.isEmpty else { return }
+        for id in ids {
+            portfolio.removeTrade(id: id)
+        }
+        persist()
+    }
+
+    /// FIFO or average cost, for every stock.
+    func setCostBasisMethod(_ method: CostBasisMethod) {
+        guard method != portfolio.costBasisMethod else { return }
+        portfolio.costBasisMethod = method
+        persist()
+    }
+
     /// Updates today's snapshot and writes everything to storage.
     private func persist() {
         guard !isReadOnly else { return }
