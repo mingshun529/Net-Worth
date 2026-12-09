@@ -33,7 +33,8 @@ struct TradeForm: View {
     /// The first thing stopping the save: the trade itself, or what it does
     /// to the position (like selling more shares than you own).
     private var problem: String? {
-        draft.validationProblems.first ?? previewPosition?.problems.first
+        if draft.isAutomatic { return "Automatic dividends can't be edited" }
+        return draft.validationProblems.first ?? previewPosition?.problems.first
     }
 
     var body: some View {
@@ -42,8 +43,16 @@ struct TradeForm: View {
             isNew: isNew,
             problem: problem,
             onSave: { store.saveTrade(draft, inStock: stockID) },
-            onDelete: { store.deleteTrades(ids: [draft.id]) }
+            onDelete: { store.deleteTrades(ids: [draft.id]) },
+            canDelete: !draft.isAutomatic
         ) {
+            if draft.isAutomatic {
+                Section {
+                    Label("Added automatically from the stock's dividend history and the shares you held. It updates itself when your trades or the tax setting change.",
+                          systemImage: "sparkles")
+                        .foregroundStyle(.secondary)
+                }
+            }
             Section {
                 Picker("Type", selection: $draft.kind) {
                     ForEach(Trade.Kind.allCases) { Text($0.title).tag($0) }

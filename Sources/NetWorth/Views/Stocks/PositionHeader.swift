@@ -62,7 +62,7 @@ struct PositionHeader: View {
                         PnLText(amount: position.unrealizedPnL(at: price),
                                 percent: position.unrealizedPnLPercent(at: price))
                     }
-                    Metric(title: "Dividends") { PnLText(amount: position.dividends) }
+                    Metric(title: "Dividends (after tax)") { PnLText(amount: position.dividends) }
                     Metric(title: "Total return", highlighted: true) {
                         PnLText(amount: position.totalReturn(at: price),
                                 percent: position.totalReturnPercent(at: price))

@@ -19,19 +19,25 @@ private func close(_ number: Int, _ price: Decimal) -> DailyClose {
 
 /// Checks rebuilding stock history from trades and past prices.
 struct StockHistoryTests {
-    @Test func yahooClosesUndoLaterSplits() throws {
-        // A 2-for-1 split on the 3rd day: Yahoo shows earlier prices halved.
+    @Test func yahooHistoryUndoesLaterSplits() throws {
+        // A 2-for-1 split at time 3000: Yahoo shows earlier prices and
+        // dividends halved.
         let json = """
         {"chart": {"result": [{
           "timestamp": [1000, 2000, 3000, 4000],
           "indicators": {"quote": [{"close": [50.0, null, 51.0, 52.5]}]},
-          "events": {"splits": {"3000": {"date": 3000, "numerator": 2, "denominator": 1}}}
+          "events": {
+            "splits": {"3000": {"date": 3000, "numerator": 2, "denominator": 1}},
+            "dividends": {"3500": {"date": 3500, "amount": 0.25}, "1500": {"date": 1500, "amount": 0.1}}
+          }
         }]}}
         """
-        let closes = try YahooMarketDataProvider.parseDailyCloses(Data(json.utf8), symbol: "TQQQ")
+        let history = try YahooMarketDataProvider.parsePriceHistory(Data(json.utf8), symbol: "TQQQ")
 
-        #expect(closes.map(\.close) == [100, 51, Decimal(string: "52.5")!]) // the null day is skipped
-        #expect(closes.first?.date == Date(timeIntervalSince1970: 1000))
+        #expect(history.closes.map(\.close) == [100, 51, Decimal(string: "52.5")!]) // the null day is skipped
+        #expect(history.closes.first?.date == Date(timeIntervalSince1970: 1000))
+        // Oldest first; the one before the split is doubled back.
+        #expect(history.dividends.map(\.amountPerShare) == [Decimal(string: "0.2")!, Decimal(string: "0.25")!])
     }
 
     @Test func closePriceUsesLatestBeforeCutoff() {

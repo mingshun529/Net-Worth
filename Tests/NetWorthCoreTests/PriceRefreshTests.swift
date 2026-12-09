@@ -14,7 +14,7 @@ private final class FakeMarketData: MarketDataProvider, @unchecked Sendable {
 
     func search(_ query: String) async throws -> [SecuritySearchResult] { [] }
 
-    func dailyCloses(for symbol: String, from start: Date, to end: Date) async throws -> [DailyClose] { [] }
+    func priceHistory(for symbol: String, from start: Date, to end: Date) async throws -> PriceHistory { PriceHistory() }
 
     func quote(for symbol: String) async throws -> Quote {
         lock.withLock { requested.append(symbol) }

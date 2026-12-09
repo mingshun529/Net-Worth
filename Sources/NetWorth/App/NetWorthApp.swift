@@ -40,5 +40,10 @@ struct NetWorthApp: App {
                 }
             }
         }
+
+        Settings {
+            SettingsView()
+                .environmentObject(store)
+        }
     }
 }
