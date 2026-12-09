@@ -43,6 +43,17 @@ public struct Quote: Equatable, Sendable {
     }
 }
 
+/// One day's closing price.
+public struct DailyClose: Equatable, Sendable {
+    public let date: Date
+    public let close: Decimal
+
+    public init(date: Date, close: Decimal) {
+        self.date = date
+        self.close = close
+    }
+}
+
 public enum MarketDataError: LocalizedError, Equatable {
     case symbolNotFound(String)
     case noConnection
@@ -67,6 +78,11 @@ public protocol MarketDataProvider: Sendable {
 
     /// The latest price for a ticker.
     func quote(for symbol: String) async throws -> Quote
+
+    /// Daily closing prices between two dates, oldest first. Each price is
+    /// in that day's share terms (not adjusted for later stock splits), so
+    /// it can be multiplied by the shares held on that day.
+    func dailyCloses(for symbol: String, from start: Date, to end: Date) async throws -> [DailyClose]
 }
 
 extension Decimal {

@@ -15,8 +15,18 @@ final class PortfolioStore: ObservableObject {
     /// Tickers that failed in the last price refresh, with the reason.
     @Published private(set) var priceRefreshFailures: [String: String] = [:]
 
+    /// Your stocks day by day, rebuilt from trades and past prices (for charts).
+    @Published private(set) var stockHistory: [StockHistoryPoint] = []
+    @Published private(set) var isLoadingHistory = false
+    /// Tickers whose past prices couldn't be loaded.
+    @Published private(set) var historyFailures: [String: String] = [:]
+
     private let repository: PortfolioRepository
     private let priceRefresher: PriceRefresher
+    private let historyLoader: StockHistoryLoader
+    /// Past closing prices, kept so the history can be rebuilt instantly
+    /// after every change without downloading again.
+    private var historicalCloses: [String: [DailyClose]] = [:]
     /// Where "now" comes from. Tests can pass a fixed date.
     private let now: () -> Date
     /// True when the saved file must not be overwritten
@@ -30,6 +40,7 @@ final class PortfolioStore: ObservableObject {
     ) {
         self.repository = repository
         self.priceRefresher = PriceRefresher(provider: marketData)
+        self.historyLoader = StockHistoryLoader(provider: marketData)
         self.now = now
 
         do {
@@ -98,6 +109,34 @@ final class PortfolioStore: ObservableObject {
         await refreshPrices()
     }
 
+    // MARK: History (charts)
+
+    /// Downloads past prices for every stock you've traded and rebuilds the
+    /// day-by-day history. Downloads again only for tickers not loaded yet,
+    /// unless `force` is set.
+    func loadStockHistory(force: Bool = false) async {
+        guard !isLoadingHistory else { return }
+        let tickers = Set(portfolio.stocks.filter { !$0.trades.isEmpty }.map(\.normalizedTicker))
+        let missing = tickers.subtracting(historicalCloses.keys)
+        guard force || !missing.isEmpty else {
+            rebuildStockHistory()
+            return
+        }
+
+        isLoadingHistory = true
+        defer { isLoadingHistory = false }
+
+        let result = await historyLoader.loadCloses(for: portfolio, today: now())
+        historicalCloses.merge(result.closes) { _, new in new }
+        historyFailures = result.failures
+        rebuildStockHistory()
+    }
+
+    /// Recomputes the history from the prices already downloaded. Fast.
+    private func rebuildStockHistory() {
+        stockHistory = StockHistoryBuilder.build(portfolio: portfolio, closes: historicalCloses, today: now())
+    }
+
     // MARK: Trades
 
     /// Adds a trade to a stock, or updates it if it already exists.
@@ -123,6 +162,9 @@ final class PortfolioStore: ObservableObject {
 
     /// Updates today's snapshot and writes everything to storage.
     private func persist() {
+        if !stockHistory.isEmpty || !historicalCloses.isEmpty {
+            rebuildStockHistory()
+        }
         guard !isReadOnly else { return }
         history.record(portfolio, at: now())
         do {
