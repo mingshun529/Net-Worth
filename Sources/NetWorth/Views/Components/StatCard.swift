@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// A rounded box with a small title and a big number.
+/// A rounded box with a small title, a big number and an optional detail line.
 struct StatCard<Detail: View>: View {
     let title: String
     let value: String
@@ -12,17 +12,16 @@ struct StatCard<Detail: View>: View {
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
             Text(value)
-                .font(.system(size: 26, weight: .semibold, design: .rounded))
+                .font(.system(size: 24, weight: .semibold, design: .rounded))
                 .monospacedDigit()
                 .lineLimit(1)
                 .minimumScaleFactor(0.6)
             detail()
                 .font(.callout)
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(16)
-        .background(Color(nsColor: .controlBackgroundColor), in: RoundedRectangle(cornerRadius: 12))
-        .overlay(RoundedRectangle(cornerRadius: 12).stroke(Color(nsColor: .separatorColor)))
+        .cardStyle()
     }
 }
 
