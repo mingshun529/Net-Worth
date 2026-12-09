@@ -22,10 +22,17 @@ final class PortfolioStore: ObservableObject {
     @Published private(set) var historyFailures: [String: String] = [:]
     /// Dividends you qualified for that haven't been paid yet.
     @Published private(set) var upcomingDividends: [UpcomingDividend] = []
+    /// The latest US Treasury yields, used to value Treasuries.
+    @Published private(set) var yieldCurve: YieldCurve?
+    /// Why the Treasury rates couldn't be loaded last time, if they couldn't.
+    @Published private(set) var bondPriceFailure: String?
+    /// When the Treasury rates were last downloaded.
+    private var yieldCurveFetchedAt: Date?
 
     private let repository: PortfolioRepository
     private let priceRefresher: PriceRefresher
     private let historyLoader: StockHistoryLoader
+    private let yieldCurveProvider: any YieldCurveProvider
     /// Past prices and dividends by ticker, kept so the history and
     /// dividends can be redone instantly after every change, without
     /// downloading again.
@@ -39,11 +46,13 @@ final class PortfolioStore: ObservableObject {
     init(
         repository: PortfolioRepository,
         marketData: any MarketDataProvider,
+        yieldCurveProvider: any YieldCurveProvider = TreasuryYieldCurveProvider(),
         now: @escaping () -> Date = Date.init
     ) {
         self.repository = repository
         self.priceRefresher = PriceRefresher(provider: marketData)
         self.historyLoader = StockHistoryLoader(provider: marketData)
+        self.yieldCurveProvider = yieldCurveProvider
         self.now = now
 
         do {
@@ -87,28 +96,54 @@ final class PortfolioStore: ObservableObject {
     /// When prices were last fetched. Nil if never.
     var lastPriceUpdate: Date? { portfolio.lastPriceUpdate }
 
-    /// Fetches the latest price for every stock you hold, then saves.
+    /// Fetches the latest price for every stock you hold and the latest
+    /// Treasury rates for your bonds, then saves.
     func refreshPrices() async {
         guard !isRefreshingPrices, !isReadOnly else { return }
         let tickers = portfolio.tickersToRefresh
-        guard !tickers.isEmpty else { return }
+        let hasTreasuries = !portfolio.treasuryBonds.isEmpty
+        guard !tickers.isEmpty || hasTreasuries else { return }
 
         isRefreshingPrices = true
         defer { isRefreshingPrices = false }
 
-        let result = await priceRefresher.refresh(tickers: tickers)
+        // Stocks and Treasury rates download at the same time.
+        async let stockResult = priceRefresher.refresh(tickers: tickers)
+        async let curveResult = hasTreasuries ? loadYieldCurve() : nil
+        let (result, curve) = await (stockResult, curveResult)
+
         // Applied to the portfolio as it is now, in case it was edited meanwhile.
         portfolio.apply(result.quotes, fetchedAt: now())
         priceRefreshFailures = result.failures
-        if !result.quotes.isEmpty {
+        if let curve {
+            yieldCurve = curve
+            yieldCurveFetchedAt = now()
+        }
+        if !result.quotes.isEmpty || curve != nil {
             persist()
         }
     }
 
-    /// Refreshes only if some stock's price is older than `maxAge` seconds
-    /// or was never fetched.
+    /// The latest Treasury yields, or nil (with `bondPriceFailure` set).
+    private func loadYieldCurve() async -> YieldCurve? {
+        do {
+            let curve = try await yieldCurveProvider.latestCurve(asOf: now())
+            bondPriceFailure = nil
+            return curve
+        } catch {
+            bondPriceFailure = error.localizedDescription
+            return nil
+        }
+    }
+
+    /// Refreshes only if some stock's price is older than `maxAge` seconds,
+    /// a Treasury hasn't been priced in 4 hours (rates change once a day),
+    /// or something was never priced.
     func refreshPricesIfStale(maxAge: TimeInterval) async {
-        guard portfolio.pricesNeedRefresh(maxAge: maxAge, now: now()) else { return }
+        let stocksStale = portfolio.pricesNeedRefresh(maxAge: maxAge, now: now())
+        let bondsStale = !portfolio.treasuryBonds.isEmpty
+            && (yieldCurveFetchedAt.map { now().timeIntervalSince($0) >= 4 * 3600 } ?? true)
+        guard stocksStale || bondsStale else { return }
         await refreshPrices()
     }
 
@@ -188,6 +223,10 @@ final class PortfolioStore: ObservableObject {
     private func persist() {
         // Dividends depend on your trades, so redo them after every change.
         syncDividends()
+        // Value Treasuries (including one just added or edited) from today's rates.
+        if let yieldCurve {
+            portfolio.applyYieldCurve(yieldCurve, on: now())
+        }
         if !stockHistory.isEmpty || !priceHistories.isEmpty {
             rebuildStockHistory()
         }
