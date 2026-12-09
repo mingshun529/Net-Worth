@@ -66,7 +66,16 @@ struct StockListView: View {
 
 struct StockForm: View {
     @EnvironmentObject private var store: PortfolioStore
+    @Environment(\.marketData) private var marketData
     @State private var draft: StockHolding
+    @State private var priceStatus: PriceStatus = .idle
+
+    private enum PriceStatus: Equatable {
+        case idle
+        case loading
+        case loaded(Quote)
+        case failed(String)
+    }
 
     init(stock: StockHolding) {
         _draft = State(initialValue: stock)
@@ -77,24 +86,97 @@ struct StockForm: View {
         FormSheet(
             title: isNew ? "Add stock" : "Edit stock",
             isNew: isNew,
-            canSave: draft.isValid,
+            problem: draft.validationProblems.first,
             onSave: { store.save(draft) },
             onDelete: { store.delete(ids: [draft.id]) }
         ) {
-            Picker("Type", selection: $draft.assetType) {
-                ForEach(StockHolding.AssetType.allCases, id: \.self) { Text($0.title).tag($0) }
+            if isNew {
+                StockSearchSection(onPick: fill)
             }
-            TextField("Name", text: $draft.name, prompt: Text("Apple"))
-            TextField("Ticker", text: $draft.ticker, prompt: Text(draft.assetType == .crypto ? "BTC-USD" : "AAPL"))
-            TextField("Shares", value: $draft.shares, format: .number)
-            TextField("Average cost per share (USD)", value: $draft.averageCost, format: .number)
-            TextField("Current price (USD)", value: $draft.currentPrice, format: .number)
+
+            Section("Details") {
+                Picker("Type", selection: $draft.assetType) {
+                    ForEach(StockHolding.AssetType.allCases, id: \.self) { Text($0.title).tag($0) }
+                }
+                TextField("Name", text: $draft.name, prompt: Text("Apple Inc."))
+                TextField("Ticker", text: $draft.ticker, prompt: Text(draft.assetType == .crypto ? "BTC-USD" : "AAPL"))
+            }
+
+            Section("Your position") {
+                TextField("Shares", value: $draft.shares, format: .lenientNumber)
+                TextField("Average cost per share (USD)", value: $draft.averageCost, format: .lenientNumber)
+                HStack {
+                    TextField("Current price (USD)", value: $draft.currentPrice, format: .lenientNumber)
+                    Button {
+                        Task { await loadPrice() }
+                    } label: {
+                        Image(systemName: "arrow.clockwise")
+                    }
+                    .buttonStyle(.borderless)
+                    .help("Get the latest price for this ticker")
+                    .disabled(draft.ticker.trimmingCharacters(in: .whitespaces).isEmpty || priceStatus == .loading)
+                }
+                priceStatusRow
+            }
+
             Section {
                 LabeledContent("Value", value: draft.value.currency)
                 LabeledContent("Unrealized P&L") {
                     PnLText(amount: draft.unrealizedPnL, percent: draft.unrealizedPnLPercent)
                 }
             }
+        }
+    }
+
+    @ViewBuilder private var priceStatusRow: some View {
+        switch priceStatus {
+        case .idle:
+            EmptyView()
+        case .loading:
+            HStack(spacing: 8) {
+                ProgressView().controlSize(.small)
+                Text("Getting the latest price…").foregroundStyle(.secondary)
+            }
+        case .loaded(let quote):
+            if let time = quote.marketTime {
+                Text("Price as of \(time.formatted(date: .abbreviated, time: .shortened))")
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+            }
+            if quote.isNonUSD, let currency = quote.currency {
+                Label("This price is in \(currency). Amounts in this app are in USD.",
+                      systemImage: "exclamationmark.triangle")
+                    .font(.callout)
+                    .foregroundStyle(.orange)
+            }
+        case .failed(let message):
+            Label(message, systemImage: "exclamationmark.triangle")
+                .font(.callout)
+                .foregroundStyle(.orange)
+        }
+    }
+
+    /// Fills the form from a search result, then fetches its price.
+    private func fill(from result: SecuritySearchResult) {
+        draft.name = result.name
+        draft.ticker = result.symbol
+        draft.assetType = result.assetType
+        Task { await loadPrice() }
+    }
+
+    private func loadPrice() async {
+        let ticker = draft.ticker.trimmingCharacters(in: .whitespaces).uppercased()
+        guard !ticker.isEmpty else { return }
+
+        priceStatus = .loading
+        do {
+            let quote = try await marketData.quote(for: ticker)
+            // Ignore the answer if the ticker was changed while waiting.
+            guard draft.ticker.trimmingCharacters(in: .whitespaces).uppercased() == ticker else { return }
+            draft.currentPrice = quote.price
+            priceStatus = .loaded(quote)
+        } catch {
+            priceStatus = .failed(error.localizedDescription)
         }
     }
 }

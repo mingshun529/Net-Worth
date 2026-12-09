@@ -5,7 +5,8 @@ import SwiftUI
 struct FormSheet<Fields: View>: View {
     let title: String
     let isNew: Bool
-    let canSave: Bool
+    /// What still needs fixing ("Enter a name"). Saving is blocked while set.
+    let problem: String?
     let onSave: () -> Void
     let onDelete: () -> Void
     @ViewBuilder let fields: () -> Fields
@@ -26,6 +27,12 @@ struct FormSheet<Fields: View>: View {
                 if !isNew {
                     Button("Delete", role: .destructive) { confirmingDelete = true }
                 }
+                if let problem {
+                    Label(problem, systemImage: "info.circle")
+                        .font(.callout)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                }
                 Spacer()
                 Button("Cancel") { dismiss() }
                     .keyboardShortcut(.cancelAction)
@@ -34,11 +41,11 @@ struct FormSheet<Fields: View>: View {
                     dismiss()
                 }
                 .keyboardShortcut(.defaultAction)
-                .disabled(!canSave)
+                .disabled(problem != nil)
             }
             .padding()
         }
-        .frame(width: 460)
+        .frame(width: 480)
         .confirmationDialog("Delete this item?", isPresented: $confirmingDelete) {
             Button("Delete", role: .destructive) {
                 onDelete()

@@ -17,6 +17,10 @@ open "Net Worth.app"
 
 It holds your holdings plus one snapshot of your totals per day, which the charts will use later. The file stays on your Mac and is never part of this repository. Back it up if you care about your history.
 
+## Stock search and prices
+
+The Add stock form searches Yahoo Finance as you type and fills in the name, ticker, type and latest price. No API key is needed. Only your search text and ticker symbols are sent to Yahoo, never your amounts. These are Yahoo's public web endpoints rather than an official API, so they may change; the source sits behind `MarketDataProvider` and can be swapped in `NetWorthApp.swift`.
+
 ## Run the tests
 
 Needs the full Xcode (the Command Line Tools alone can't run Swift tests).
@@ -36,10 +40,13 @@ Sources/
 │   ├── Portfolio.swift    All items, totals, net worth, P&L
 │   ├── Portfolio+Insights.swift  Overview numbers: allocation, top
 │   │                      holdings, best/worst stock, interest
-│   └── Services/          Storage behind a protocol (PortfolioRepository),
-│                          FilePortfolioRepository saves JSON to disk
+│   ├── Services/          Storage behind a protocol (PortfolioRepository),
+│   │                      FilePortfolioRepository saves JSON to disk;
+│   │                      MarketDataProvider + Yahoo for search and prices
+│   └── Support/           LenientNumberFormat: accepts "$1,250.50" in fields
 └── NetWorth/              The Mac app. Screens only.
-    ├── App/               Entry point; connects store and repository
+    ├── App/               Entry point; connects store, repository and
+                           market data provider
     ├── Stores/            PortfolioStore: what the screens read and change
     └── Views/             Sidebar, Overview (one file per panel),
                            Holdings (list + form per type),
@@ -51,7 +58,7 @@ Rules that keep it easy to maintain:
 
 - All money math lives in `NetWorthCore`. Screens never calculate.
 - Money uses `Decimal`, not `Double`, so amounts stay exact.
-- Storage and (later) price APIs sit behind protocols, so they can be swapped without touching screens.
+- Storage and price data sit behind protocols, so they can be swapped without touching screens.
 - To add a new kind of item: add a case to `ItemKind`, a model conforming to `PortfolioItem`, an array in `Portfolio`, and a list/form view.
 
 ## Progress
@@ -60,9 +67,10 @@ Rules that keep it easy to maintain:
 - [x] Step 2: Add and list holdings (sidebar sections, forms, unrealized P&L)
 - [x] Step 3: Save data on this Mac, plus daily snapshots
 - [x] Step 4: Overview: net worth cards and stock P&L
-- [ ] Step 5: Settings screen with Keychain for API keys
-- [ ] Step 6: Live prices, including today's P&L
+- [x] Step 5: Stock search and auto-filled price in the Add form (Yahoo)
+- [ ] Step 6: Refresh prices, "last updated", and today's P&L
 - [ ] Step 7: Charts: net worth curve and P&L curve
-- [ ] Step 8: Bonds and interest rates
+- [ ] Step 8: Settings and Keychain (for keyed APIs like Finnhub or FRED)
+- [ ] Step 9: Bonds and interest rates
 - [ ] Later: Transactions for realized P&L and backfilled history
 - [ ] Later: Automatic bank balances

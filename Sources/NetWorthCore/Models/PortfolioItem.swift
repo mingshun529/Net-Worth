@@ -19,6 +19,10 @@ public protocol PortfolioItem: Identifiable, Codable, Hashable where ID == UUID 
     /// (use `netWorthContribution` for the signed amount).
     var value: Decimal { get }
 
+    /// What still needs fixing before this item can be saved, as short
+    /// messages for the form ("Enter a name"). Empty when it's ready.
+    var validationProblems: [String] { get }
+
     /// A blank item, used by the "Add" form.
     init()
 
@@ -35,8 +39,15 @@ extension PortfolioItem {
         section.isLiability ? -value : value
     }
 
-    /// An item needs a name before it can be saved.
-    public var isValid: Bool {
+    public var isValid: Bool { validationProblems.isEmpty }
+
+    /// Default rule: an item needs a name. Types with more rules
+    /// (like StockHolding) provide their own list.
+    public var validationProblems: [String] {
+        hasName ? [] : ["Enter a name"]
+    }
+
+    var hasName: Bool {
         !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
 

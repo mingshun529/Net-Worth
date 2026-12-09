@@ -45,7 +45,7 @@ struct CashForm: View {
         FormSheet(
             title: isNew ? "Add cash account" : "Edit cash account",
             isNew: isNew,
-            canSave: draft.isValid,
+            problem: draft.validationProblems.first,
             onSave: { store.save(draft) },
             onDelete: { store.delete(ids: [draft.id]) }
         ) {
@@ -53,8 +53,8 @@ struct CashForm: View {
                 ForEach(CashAccount.AccountType.allCases, id: \.self) { Text($0.title).tag($0) }
             }
             TextField("Name", text: $draft.name, prompt: Text("High-yield savings"))
-            TextField("Balance (USD)", value: $draft.balance, format: .number)
-            TextField("Interest rate / APY (%)", value: $draft.interestRate, format: .number)
+            TextField("Balance (USD)", value: $draft.balance, format: .lenientNumber)
+            TextField("Interest rate / APY (%)", value: $draft.interestRate, format: .lenientNumber)
             Section {
                 LabeledContent("Interest per year", value: draft.annualIncome.currency)
             }
