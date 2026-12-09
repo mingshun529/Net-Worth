@@ -40,6 +40,19 @@ public final class YahooMarketDataProvider: MarketDataProvider {
         return try Self.parseQuote(data, symbol: ticker)
     }
 
+    public func dailyCloses(for symbol: String, from start: Date, to end: Date) async throws -> [DailyClose] {
+        let ticker = symbol.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
+        guard !ticker.isEmpty,
+              let path = ticker.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed),
+              let url = URL(string: "https://query1.finance.yahoo.com/v8/finance/chart/\(path)"
+                  + "?period1=\(Int(start.timeIntervalSince1970))&period2=\(Int(end.timeIntervalSince1970))"
+                  + "&interval=1d&events=split")
+        else { throw MarketDataError.symbolNotFound(symbol) }
+
+        let data = try await fetch(url, symbol: ticker)
+        return try Self.parseDailyCloses(data, symbol: ticker)
+    }
+
     // MARK: Network
 
     private func fetch(_ url: URL, symbol: String) async throws -> Data {
@@ -127,6 +140,50 @@ public final class YahooMarketDataProvider: MarketDataProvider {
             currency: meta.currency,
             marketTime: meta.regularMarketTime.map { Date(timeIntervalSince1970: $0) }
         )
+    }
+
+    static func parseDailyCloses(_ data: Data, symbol: String) throws -> [DailyClose] {
+        struct Response: Decodable {
+            struct Chart: Decodable { let result: [Result]? }
+            struct Result: Decodable {
+                let timestamp: [TimeInterval]?
+                let indicators: Indicators
+                let events: Events?
+            }
+            struct Indicators: Decodable { let quote: [QuoteBlock] }
+            struct QuoteBlock: Decodable { let close: [Decimal?]? }
+            struct Events: Decodable { let splits: [String: Split]? }
+            struct Split: Decodable {
+                let date: TimeInterval
+                let numerator: Decimal
+                let denominator: Decimal
+            }
+            let chart: Chart
+        }
+
+        guard let response = try? JSONDecoder().decode(Response.self, from: data) else {
+            throw MarketDataError.badResponse
+        }
+        guard let result = response.chart.result?.first else {
+            throw MarketDataError.symbolNotFound(symbol)
+        }
+
+        let times = result.timestamp ?? []
+        let closes = result.indicators.quote.first?.close ?? []
+        let splits = result.events?.splits.map { Array($0.values) } ?? []
+
+        var output: [DailyClose] = []
+        for (index, time) in times.enumerated() where index < closes.count {
+            guard let close = closes[index] else { continue } // days with no trading
+            // Yahoo adjusts old prices for later splits (e.g. halves them after
+            // a 2-for-1). Undo that so the price matches the shares held then.
+            var factor: Decimal = 1
+            for split in splits where split.date > time && split.denominator != 0 {
+                factor *= split.numerator / split.denominator
+            }
+            output.append(DailyClose(date: Date(timeIntervalSince1970: time), close: (close * factor).roundedPrice))
+        }
+        return output
     }
 
     /// Maps Yahoo's type names to ours. Nil for types we don't track.

@@ -11,6 +11,8 @@ struct SidebarView: View {
         List(selection: $selection) {
             Label("Overview", systemImage: "square.grid.2x2")
                 .tag(SidebarDestination.overview)
+            Label("Performance", systemImage: "chart.xyaxis.line")
+                .tag(SidebarDestination.performance)
 
             ForEach(PortfolioSection.allCases) { section in
                 Section(section.title) {

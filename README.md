@@ -25,6 +25,10 @@ The Add stock form searches Yahoo Finance as you type and fills in the name, tic
 
 When the file format changes, the app upgrades your file on first launch and keeps the old one as `portfolio-v<N>-backup.json` in the same folder.
 
+## Charts
+
+The **Performance** screen shows your total return (P&L curve) and your stocks' market value vs the money you put in, from your first trade to today. These are rebuilt from your trades and Yahoo's past daily prices, adjusted back for stock splits so they match the shares you held each day. The net worth chart (which includes cash, bonds and debts) builds up from the daily snapshots the app saves.
+
 ## Run the tests
 
 Needs the full Xcode (the Command Line Tools alone can't run Swift tests).
@@ -42,7 +46,8 @@ Sources/
 │   │                      CashAccount, Debt, Trade, ItemKind, PortfolioSection,
 │   │                      NetWorthSnapshot/History, SavedData (file format)
 │   ├── Positions/         Trades → position: PositionCalculator,
-│   │                      FIFO and average cost (strategy pattern)
+│   │                      FIFO and average cost (strategy pattern);
+│   │                      StockHistory rebuilds past days for charts
 │   ├── Migrations/        Reads older save-file formats
 │   ├── Portfolio.swift    All items, totals, net worth
 │   ├── Portfolio+Stocks.swift    Realized, unrealized, total return
@@ -60,6 +65,7 @@ Sources/
     └── Views/             Sidebar, Overview (one file per panel),
                            Holdings (list + form per type),
                            Stocks (stock page, trade table, trade form),
+                           Performance (charts),
                            Components (shared building blocks, card style)
 Tests/NetWorthCoreTests/   Tests for the money math
 ```
@@ -81,5 +87,5 @@ Rules that keep it easy to maintain:
 - [x] Step 6: Trades engine: buys, sells, dividends; FIFO and average cost; realized P&L and total return
 - [x] Step 7: Stock detail page, Add trade form, realized P&L on the Overview
 - [x] Step 8: Refresh prices, "last updated", and today's P&L
-- [ ] Step 9: Charts: net worth curve and P&L curve
+- [x] Step 9: Charts: P&L curve and stocks value from your first trade, net worth curve
 - [ ] Later: Import trades from a broker CSV, Settings and Keychain, bonds and rates, automatic bank balances

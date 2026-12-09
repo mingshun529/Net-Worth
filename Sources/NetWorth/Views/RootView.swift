@@ -4,6 +4,7 @@ import NetWorthCore
 /// The screens the sidebar can open.
 enum SidebarDestination: Hashable {
     case overview
+    case performance
     case list(ItemKind)
 }
 
@@ -22,6 +23,8 @@ struct RootView: View {
             switch destination ?? .overview {
             case .overview:
                 OverviewView(open: { destination = $0 })
+            case .performance:
+                PerformanceView()
             case .list(.stock):
                 StocksScreen()
             case .list(.bond):
@@ -42,6 +45,8 @@ struct RootView: View {
         .task {
             while !Task.isCancelled {
                 await store.refreshPricesIfStale(maxAge: Self.priceMaxAge)
+                // Past prices for the charts: downloads only tickers not loaded yet.
+                await store.loadStockHistory()
                 try? await Task.sleep(for: .seconds(Self.priceMaxAge))
             }
         }
