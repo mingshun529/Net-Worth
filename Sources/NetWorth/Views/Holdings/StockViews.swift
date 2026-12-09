@@ -1,15 +1,17 @@
 import SwiftUI
 import NetWorthCore
 
-/// Stocks, ETFs and crypto: table with value and P&L per holding.
+/// Stocks, ETFs and crypto: one row per stock with its value and P&L.
 struct StockListView: View {
     @EnvironmentObject private var store: PortfolioStore
     @State private var selection = Set<UUID>()
-    @State private var sortOrder = [KeyPathComparator(\StockHolding.value, order: .reverse)]
+    @State private var sortOrder = [KeyPathComparator(\StockRow.value, order: .reverse)]
     @State private var editing: StockHolding?
 
-    private var rows: [StockHolding] {
-        store.portfolio.stocks.sorted(using: sortOrder)
+    private var rows: [StockRow] {
+        store.portfolio.stocks
+            .map { StockRow(stock: $0, position: store.portfolio.position(of: $0)) }
+            .sorted(using: sortOrder)
     }
 
     var body: some View {
@@ -24,12 +26,13 @@ struct StockListView: View {
     }
 
     private var summary: some View {
-        HStack(spacing: 28) {
-            LabeledContent("Value", value: store.portfolio.total(of: .stock).currency)
-            LabeledContent("Cost", value: store.portfolio.stockCostBasis.currency)
-            LabeledContent("Unrealized P&L") {
-                PnLText(amount: store.portfolio.stockUnrealizedPnL,
-                        percent: store.portfolio.stockUnrealizedPnLPercent)
+        let portfolio = store.portfolio
+        return HStack(spacing: 28) {
+            LabeledContent("Value", value: portfolio.total(of: .stock).currency)
+            LabeledContent("Unrealized") { PnLText(amount: portfolio.stockUnrealizedPnL) }
+            LabeledContent("Realized") { PnLText(amount: portfolio.stockRealizedPnL) }
+            LabeledContent("Total return") {
+                PnLText(amount: portfolio.stockTotalReturn, percent: portfolio.stockTotalReturnPercent)
             }
             Spacer()
         }
@@ -39,35 +42,61 @@ struct StockListView: View {
 
     private var table: some View {
         Table(rows, selection: $selection, sortOrder: $sortOrder) {
-            TableColumn("Name", value: \.name) { NameCell(name: $0.name, detail: $0.ticker) }
+            TableColumn("Name", value: \.name) { NameCell(name: $0.name, detail: $0.detail) }
                 .width(min: 150, ideal: 200)
-            TableColumn("Type", value: \.assetType.title)
-                .width(min: 50, ideal: 60)
             TableColumn("Shares", value: \.shares) { Text($0.shares.formatted()).monospacedDigit() }
                 .width(min: 60, ideal: 80)
             TableColumn("Avg cost", value: \.averageCost) { Text($0.averageCost.currency).monospacedDigit() }
                 .width(min: 70, ideal: 90)
-            TableColumn("Price", value: \.currentPrice) { Text($0.currentPrice.currency).monospacedDigit() }
+            TableColumn("Price", value: \.price) { Text($0.price.currency).monospacedDigit() }
                 .width(min: 70, ideal: 90)
             TableColumn("Value", value: \.value) { Text($0.value.currency).monospacedDigit().fontWeight(.medium) }
-                .width(min: 90, ideal: 110)
-            TableColumn("P&L", value: \.unrealizedPnL) {
-                PnLText(amount: $0.unrealizedPnL, percent: $0.unrealizedPnLPercent)
+                .width(min: 80, ideal: 100)
+            TableColumn("Unrealized", value: \.unrealized) { PnLText(amount: $0.unrealized) }
+                .width(min: 80, ideal: 100)
+            TableColumn("Realized", value: \.realized) { PnLText(amount: $0.realized) }
+                .width(min: 80, ideal: 100)
+            TableColumn("Total return", value: \.totalReturn) {
+                PnLText(amount: $0.totalReturn, percent: $0.totalReturnPercent)
             }
-            .width(min: 120, ideal: 170)
+            .width(min: 120, ideal: 160)
         }
         .itemTableActions(
             selection: selection,
-            onEdit: { id in editing = store.portfolio.stocks.first { $0.id == id } },
+            onEdit: { id in editing = store.portfolio.stock(id: id) },
             onDelete: store.delete
         )
     }
+}
+
+/// One table row: a stock and its numbers, worked out once per redraw.
+/// Plain properties so every column can be sorted.
+struct StockRow: Identifiable {
+    let stock: StockHolding
+    let position: PositionSummary
+
+    var id: UUID { stock.id }
+    var name: String { stock.name }
+    var detail: String {
+        let parts = [stock.ticker, stock.assetType.title] + (stock.isClosed ? ["Closed"] : [])
+        return parts.filter { !$0.isEmpty }.joined(separator: " · ")
+    }
+    var shares: Decimal { position.shares }
+    var averageCost: Decimal { position.averageCost ?? 0 }
+    var price: Decimal { stock.currentPrice }
+    var value: Decimal { stock.value }
+    var unrealized: Decimal { position.unrealizedPnL(at: price) }
+    var realized: Decimal { position.realizedPnL }
+    var totalReturn: Decimal { position.totalReturn(at: price) }
+    var totalReturnPercent: Decimal? { position.totalReturnPercent(at: price) }
 }
 
 struct StockForm: View {
     @EnvironmentObject private var store: PortfolioStore
     @Environment(\.marketData) private var marketData
     @State private var draft: StockHolding
+    /// For a new stock: its first purchase. Shares and cost come from trades.
+    @State private var firstBuy = Trade.buy(0, at: 0, on: .now)
     @State private var priceStatus: PriceStatus = .idle
 
     private enum PriceStatus: Equatable {
@@ -81,13 +110,24 @@ struct StockForm: View {
         _draft = State(initialValue: stock)
     }
 
+    /// The stock as it will be saved (a new stock gets its first buy).
+    private var result: StockHolding {
+        guard isNew else { return draft }
+        var stock = draft
+        stock.trades = [firstBuy]
+        return stock
+    }
+
+    private var isNew: Bool { !store.contains(id: draft.id) }
+
     var body: some View {
-        let isNew = !store.contains(id: draft.id)
+        let stock = result
+        let position = stock.position(store.portfolio.costBasisMethod)
         FormSheet(
             title: isNew ? "Add stock" : "Edit stock",
             isNew: isNew,
-            problem: draft.validationProblems.first,
-            onSave: { store.save(draft) },
+            problem: stock.validationProblems.first,
+            onSave: { store.save(result) },
             onDelete: { store.delete(ids: [draft.id]) }
         ) {
             if isNew {
@@ -102,9 +142,25 @@ struct StockForm: View {
                 TextField("Ticker", text: $draft.ticker, prompt: Text(draft.assetType == .crypto ? "BTC-USD" : "AAPL"))
             }
 
-            Section("Your position") {
-                TextField("Shares", value: $draft.shares, format: .lenientNumber)
-                TextField("Average cost per share (USD)", value: $draft.averageCost, format: .lenientNumber)
+            if isNew {
+                Section("First buy") {
+                    DatePicker("Date", selection: $firstBuy.date, displayedComponents: .date)
+                    TextField("Shares", value: $firstBuy.shares, format: .lenientNumber)
+                    TextField("Price paid per share (USD)", value: $firstBuy.price, format: .lenientNumber)
+                    TextField("Fee (optional)", value: $firstBuy.fee, format: .lenientNumber)
+                }
+            } else {
+                Section("Your position") {
+                    LabeledContent("Shares", value: position.shares.formatted())
+                    LabeledContent("Average cost", value: position.averageCost?.currency ?? "—")
+                    LabeledContent("Realized P&L") { PnLText(amount: position.realizedPnL) }
+                    Text("Worked out from \(stock.trades.count) trade\(stock.trades.count == 1 ? "" : "s"). Adding buys and sells here is coming next.")
+                        .font(.callout)
+                        .foregroundStyle(.secondary)
+                }
+            }
+
+            Section("Price") {
                 HStack {
                     TextField("Current price (USD)", value: $draft.currentPrice, format: .lenientNumber)
                     Button {
@@ -120,9 +176,10 @@ struct StockForm: View {
             }
 
             Section {
-                LabeledContent("Value", value: draft.value.currency)
+                LabeledContent("Value", value: stock.value.currency)
                 LabeledContent("Unrealized P&L") {
-                    PnLText(amount: draft.unrealizedPnL, percent: draft.unrealizedPnLPercent)
+                    PnLText(amount: position.unrealizedPnL(at: stock.currentPrice),
+                            percent: position.unrealizedPnLPercent(at: stock.currentPrice))
                 }
             }
         }

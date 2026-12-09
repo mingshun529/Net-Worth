@@ -9,17 +9,36 @@ public struct NetWorthSnapshot: Codable, Equatable, Identifiable {
     public var totalDebts: Decimal
     public var stockValue: Decimal
     public var stockCostBasis: Decimal
+    /// Realized profit and dividends so far. Nil in snapshots saved before
+    /// trades were tracked (file format 1).
+    public var stockRealizedPnL: Decimal?
+    public var stockDividends: Decimal?
 
     public var id: Date { date }
     public var netWorth: Decimal { totalAssets - totalDebts }
     public var stockUnrealizedPnL: Decimal { stockValue - stockCostBasis }
 
-    public init(date: Date, totalAssets: Decimal, totalDebts: Decimal, stockValue: Decimal, stockCostBasis: Decimal) {
+    /// Realized + unrealized + dividends on that day (for the P&L curve).
+    public var stockTotalReturn: Decimal {
+        (stockRealizedPnL ?? 0) + stockUnrealizedPnL + (stockDividends ?? 0)
+    }
+
+    public init(
+        date: Date,
+        totalAssets: Decimal,
+        totalDebts: Decimal,
+        stockValue: Decimal,
+        stockCostBasis: Decimal,
+        stockRealizedPnL: Decimal? = nil,
+        stockDividends: Decimal? = nil
+    ) {
         self.date = date
         self.totalAssets = totalAssets
         self.totalDebts = totalDebts
         self.stockValue = stockValue
         self.stockCostBasis = stockCostBasis
+        self.stockRealizedPnL = stockRealizedPnL
+        self.stockDividends = stockDividends
     }
 
     /// Takes the current totals from a portfolio.
@@ -29,7 +48,9 @@ public struct NetWorthSnapshot: Codable, Equatable, Identifiable {
             totalAssets: portfolio.totalAssets,
             totalDebts: portfolio.totalDebts,
             stockValue: portfolio.total(of: .stock),
-            stockCostBasis: portfolio.stockCostBasis
+            stockCostBasis: portfolio.stockCostBasis,
+            stockRealizedPnL: portfolio.stockRealizedPnL,
+            stockDividends: portfolio.stockDividends
         )
     }
 }

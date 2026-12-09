@@ -46,7 +46,7 @@ struct FilePortfolioRepositoryTests {
         try repository.save(sampleData())
         let loaded = try repository.load()
 
-        #expect(loaded.portfolio.stocks[0].averageCost == Decimal(string: "190.37"))
+        #expect(loaded.portfolio.stocks[0].trades[0].price == Decimal(string: "190.37"))
         #expect(loaded.portfolio.cashAccounts[0].balance == Decimal(string: "0.1"))
     }
 

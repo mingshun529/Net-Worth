@@ -32,24 +32,24 @@ extension Portfolio {
 
     // MARK: Stocks
 
-    /// Your biggest stock positions by value.
+    /// Your biggest open stock positions by value.
     public func largestStocks(limit: Int) -> [StockHolding] {
-        Array(stocks.sorted { $0.value > $1.value }.prefix(limit))
+        Array(openStocks.sorted { $0.value > $1.value }.prefix(limit))
     }
 
-    /// The stock with the highest P&L percentage (needs a cost to compare).
+    /// The open stock with the highest unrealized P&L percentage.
     public var bestPerformingStock: StockHolding? {
         stocksWithPercent.max { $0.percent < $1.percent }?.stock
     }
 
-    /// The stock with the lowest P&L percentage (needs a cost to compare).
+    /// The open stock with the lowest unrealized P&L percentage.
     public var worstPerformingStock: StockHolding? {
         stocksWithPercent.min { $0.percent < $1.percent }?.stock
     }
 
     private var stocksWithPercent: [(stock: StockHolding, percent: Decimal)] {
-        stocks.compactMap { stock in
-            stock.unrealizedPnLPercent.map { (stock, $0) }
+        openStocks.compactMap { stock in
+            position(of: stock).unrealizedPnLPercent(at: stock.currentPrice).map { (stock, $0) }
         }
     }
 

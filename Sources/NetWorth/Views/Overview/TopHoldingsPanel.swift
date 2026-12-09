@@ -30,7 +30,8 @@ struct TopHoldingsPanel: View {
                         Text(portfolio.shareOfAssets(stock.value)?.percent ?? "—")
                             .foregroundStyle(.secondary)
                             .monospacedDigit()
-                        PnLText(amount: stock.unrealizedPnL, percent: stock.unrealizedPnLPercent)
+                        PnLText(amount: portfolio.position(of: stock).unrealizedPnL(at: stock.currentPrice),
+                                percent: portfolio.position(of: stock).unrealizedPnLPercent(at: stock.currentPrice))
                     }
                 }
             }
