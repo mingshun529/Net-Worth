@@ -12,6 +12,9 @@ struct RootView: View {
     @EnvironmentObject private var store: PortfolioStore
     @State private var destination: SidebarDestination? = .overview
 
+    /// How old prices can get before they're refreshed automatically.
+    private static let priceMaxAge: TimeInterval = 15 * 60
+
     var body: some View {
         NavigationSplitView {
             SidebarView(selection: $destination)
@@ -27,6 +30,19 @@ struct RootView: View {
                 CashListView()
             case .list(.debt):
                 DebtListView()
+            }
+        }
+        .toolbar {
+            ToolbarItem(placement: .primaryAction) {
+                PriceStatusView()
+            }
+        }
+        // Keep prices fresh: refresh on launch if they're more than
+        // 15 minutes old, then check again every 15 minutes while open.
+        .task {
+            while !Task.isCancelled {
+                await store.refreshPricesIfStale(maxAge: Self.priceMaxAge)
+                try? await Task.sleep(for: .seconds(Self.priceMaxAge))
             }
         }
         .alert("Something went wrong", isPresented: Binding(

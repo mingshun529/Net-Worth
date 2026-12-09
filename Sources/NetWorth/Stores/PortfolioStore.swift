@@ -11,16 +11,25 @@ final class PortfolioStore: ObservableObject {
     @Published private(set) var portfolio: Portfolio
     @Published private(set) var history: NetWorthHistory
     @Published var errorMessage: String?
+    @Published private(set) var isRefreshingPrices = false
+    /// Tickers that failed in the last price refresh, with the reason.
+    @Published private(set) var priceRefreshFailures: [String: String] = [:]
 
     private let repository: PortfolioRepository
+    private let priceRefresher: PriceRefresher
     /// Where "now" comes from. Tests can pass a fixed date.
     private let now: () -> Date
     /// True when the saved file must not be overwritten
     /// (it was written by a newer version of the app).
     private var isReadOnly = false
 
-    init(repository: PortfolioRepository, now: @escaping () -> Date = Date.init) {
+    init(
+        repository: PortfolioRepository,
+        marketData: any MarketDataProvider,
+        now: @escaping () -> Date = Date.init
+    ) {
         self.repository = repository
+        self.priceRefresher = PriceRefresher(provider: marketData)
         self.now = now
 
         do {
@@ -57,6 +66,36 @@ final class PortfolioStore: ObservableObject {
 
     func contains(id: UUID) -> Bool {
         portfolio.contains(id: id)
+    }
+
+    // MARK: Prices
+
+    /// When prices were last fetched. Nil if never.
+    var lastPriceUpdate: Date? { portfolio.lastPriceUpdate }
+
+    /// Fetches the latest price for every stock you hold, then saves.
+    func refreshPrices() async {
+        guard !isRefreshingPrices, !isReadOnly else { return }
+        let tickers = portfolio.tickersToRefresh
+        guard !tickers.isEmpty else { return }
+
+        isRefreshingPrices = true
+        defer { isRefreshingPrices = false }
+
+        let result = await priceRefresher.refresh(tickers: tickers)
+        // Applied to the portfolio as it is now, in case it was edited meanwhile.
+        portfolio.apply(result.quotes, fetchedAt: now())
+        priceRefreshFailures = result.failures
+        if !result.quotes.isEmpty {
+            persist()
+        }
+    }
+
+    /// Refreshes only if some stock's price is older than `maxAge` seconds
+    /// or was never fetched.
+    func refreshPricesIfStale(maxAge: TimeInterval) async {
+        guard portfolio.pricesNeedRefresh(maxAge: maxAge, now: now()) else { return }
+        await refreshPrices()
     }
 
     // MARK: Trades

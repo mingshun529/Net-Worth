@@ -29,6 +29,11 @@ public struct StockHolding: PortfolioItem {
     public var trades: [Trade]
     /// Latest price per share.
     public var currentPrice: Decimal
+    /// The previous trading day's closing price, for "Today" P&L.
+    /// Nil until prices have been refreshed (optional, so older files still load).
+    public var previousClose: Decimal?
+    /// When the price was last fetched from the price service.
+    public var priceUpdatedAt: Date?
 
     public init(
         id: UUID = UUID(),
@@ -36,7 +41,9 @@ public struct StockHolding: PortfolioItem {
         ticker: String,
         assetType: AssetType = .stock,
         trades: [Trade] = [],
-        currentPrice: Decimal
+        currentPrice: Decimal,
+        previousClose: Decimal? = nil,
+        priceUpdatedAt: Date? = nil
     ) {
         self.id = id
         self.name = name
@@ -44,6 +51,8 @@ public struct StockHolding: PortfolioItem {
         self.assetType = assetType
         self.trades = trades
         self.currentPrice = currentPrice
+        self.previousClose = previousClose
+        self.priceUpdatedAt = priceUpdatedAt
     }
 
     /// A holding that starts with a single buy, e.g. for quick entry.
@@ -79,6 +88,27 @@ public struct StockHolding: PortfolioItem {
 
     /// True when every share has been sold. Its realized P&L still counts.
     public var isClosed: Bool { !trades.isEmpty && shares == 0 }
+
+    // MARK: Prices
+
+    /// Takes the latest price and previous close from a quote.
+    public mutating func apply(_ quote: Quote, fetchedAt date: Date) {
+        currentPrice = quote.price
+        previousClose = quote.previousClose
+        priceUpdatedAt = date
+    }
+
+    /// How much the shares you hold moved since the previous close.
+    /// Nil when the previous close isn't known.
+    public var todayChange: Decimal? {
+        previousClose.map { shares * (currentPrice - $0) }
+    }
+
+    /// Price move since the previous close (0.012 = +1.2%).
+    public var todayChangePercent: Decimal? {
+        guard let previousClose, previousClose > 0 else { return nil }
+        return (currentPrice - previousClose) / previousClose
+    }
 
     // MARK: Changing trades
 

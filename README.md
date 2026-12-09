@@ -19,6 +19,8 @@ It holds your holdings (stocks as a list of trades) plus one snapshot of your to
 
 ## Stock search and prices
 
+Prices refresh when the app opens (if they're more than 15 minutes old), every 15 minutes while it's open, and with **⌘R** or the refresh button in the toolbar. Each refresh also stores the previous close, which gives **Today's** P&L.
+
 The Add stock form searches Yahoo Finance as you type and fills in the name, ticker, type and latest price. No API key is needed. Only your search text and ticker symbols are sent to Yahoo, never your amounts. These are Yahoo's public web endpoints rather than an official API, so they may change; the source sits behind `MarketDataProvider` and can be swapped in `NetWorthApp.swift`.
 
 When the file format changes, the app upgrades your file on first launch and keeps the old one as `portfolio-v<N>-backup.json` in the same folder.
@@ -48,7 +50,8 @@ Sources/
 │   │                      holdings, best/worst stock, interest
 │   ├── Services/          Storage behind a protocol (PortfolioRepository),
 │   │                      FilePortfolioRepository saves JSON to disk;
-│   │                      MarketDataProvider + Yahoo for search and prices
+│   │                      MarketDataProvider + Yahoo for search and prices;
+│   │                      PriceRefresher updates all prices in parallel
 │   └── Support/           LenientNumberFormat: accepts "$1,250.50" in fields
 └── NetWorth/              The Mac app. Screens only.
     ├── App/               Entry point; connects store, repository and
@@ -77,6 +80,6 @@ Rules that keep it easy to maintain:
 - [x] Step 5: Stock search and auto-filled price in the Add form (Yahoo)
 - [x] Step 6: Trades engine: buys, sells, dividends; FIFO and average cost; realized P&L and total return
 - [x] Step 7: Stock detail page, Add trade form, realized P&L on the Overview
-- [ ] Step 8: Refresh prices, "last updated", and today's P&L
+- [x] Step 8: Refresh prices, "last updated", and today's P&L
 - [ ] Step 9: Charts: net worth curve and P&L curve
 - [ ] Later: Import trades from a broker CSV, Settings and Keychain, bonds and rates, automatic bank balances
