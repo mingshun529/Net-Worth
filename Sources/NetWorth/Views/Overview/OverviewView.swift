@@ -1,8 +1,11 @@
 import SwiftUI
 import NetWorthCore
 
-/// A simple summary for now: net worth, assets, debts and stock P&L.
-/// Step 4 expands this screen with more detail and charts.
+/// The home screen: summary cards, where your money is, stock P&L,
+/// interest, and your largest holdings.
+///
+/// This view only arranges the panels. Each panel is its own small view
+/// in this folder and gets the data it needs passed in.
 struct OverviewView: View {
     @EnvironmentObject private var store: PortfolioStore
     /// Lets the overview jump to a list screen in the sidebar.
@@ -17,22 +20,17 @@ struct OverviewView: View {
             } else {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 16) {
-                        HStack(spacing: 16) {
-                            StatCard(title: "Net worth", value: portfolio.netWorth.compactCurrency)
-                            StatCard(title: "Assets", value: portfolio.totalAssets.compactCurrency)
-                            StatCard(title: "Debts", value: portfolio.totalDebts.compactCurrency)
+                        SummaryCards(
+                            portfolio: portfolio,
+                            change: store.history.change(to: portfolio.netWorth, overDays: 30, from: .now)
+                        )
+                        AllocationPanel(slices: portfolio.allocation)
+                        HStack(alignment: .top, spacing: 16) {
+                            StockPnLPanel(portfolio: portfolio, onOpenStocks: { open(.list(.stock)) })
+                            InterestPanel(portfolio: portfolio)
                         }
-                        HStack(spacing: 16) {
-                            StatCard(title: "Stock P&L (unrealized)",
-                                     value: portfolio.stockUnrealizedPnL.signedCurrency) {
-                                if let percent = portfolio.stockUnrealizedPnLPercent {
-                                    PnLText(amount: portfolio.stockUnrealizedPnL, percent: percent)
-                                }
-                            }
-                            StatCard(title: "Interest per year",
-                                     value: portfolio.annualInterestIncome.compactCurrency) {
-                                Text("From bonds and cash").foregroundStyle(.secondary)
-                            }
+                        if !portfolio.stocks.isEmpty {
+                            TopHoldingsPanel(portfolio: portfolio, onSeeAll: { open(.list(.stock)) })
                         }
                         historyNote
                     }

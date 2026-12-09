@@ -34,13 +34,16 @@ Sources/
 │   │                      CashAccount, Debt, ItemKind, PortfolioSection,
 │   │                      NetWorthSnapshot/History, SavedData (file format)
 │   ├── Portfolio.swift    All items, totals, net worth, P&L
+│   ├── Portfolio+Insights.swift  Overview numbers: allocation, top
+│   │                      holdings, best/worst stock, interest
 │   └── Services/          Storage behind a protocol (PortfolioRepository),
 │                          FilePortfolioRepository saves JSON to disk
 └── NetWorth/              The Mac app. Screens only.
     ├── App/               Entry point; connects store and repository
     ├── Stores/            PortfolioStore: what the screens read and change
-    └── Views/             Sidebar, Overview, Holdings (list + form per type),
-                           Components (shared building blocks)
+    └── Views/             Sidebar, Overview (one file per panel),
+                           Holdings (list + form per type),
+                           Components (shared building blocks, card style)
 Tests/NetWorthCoreTests/   Tests for the money math
 ```
 
@@ -56,7 +59,7 @@ Rules that keep it easy to maintain:
 - [x] Step 1: App window
 - [x] Step 2: Add and list holdings (sidebar sections, forms, unrealized P&L)
 - [x] Step 3: Save data on this Mac, plus daily snapshots
-- [ ] Step 4: Overview: net worth cards and stock P&L
+- [x] Step 4: Overview: net worth cards and stock P&L
 - [ ] Step 5: Settings screen with Keychain for API keys
 - [ ] Step 6: Live prices, including today's P&L
 - [ ] Step 7: Charts: net worth curve and P&L curve

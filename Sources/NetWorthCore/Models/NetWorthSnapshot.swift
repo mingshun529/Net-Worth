@@ -34,6 +34,18 @@ public struct NetWorthSnapshot: Codable, Equatable, Identifiable {
     }
 }
 
+/// How much net worth moved compared with an earlier day.
+public struct NetWorthChange: Equatable {
+    public let amount: Decimal
+    /// The day being compared against.
+    public let since: Date
+
+    public init(amount: Decimal, since: Date) {
+        self.amount = amount
+        self.since = since
+    }
+}
+
 /// The list of daily snapshots, oldest first.
 public struct NetWorthHistory: Codable, Equatable {
     public private(set) var snapshots: [NetWorthSnapshot]
@@ -58,5 +70,26 @@ public struct NetWorthHistory: Codable, Equatable {
             snapshots.append(snapshot)
             snapshots.sort { $0.date < $1.date }
         }
+    }
+
+    /// How much `currentNetWorth` differs from about `days` days ago.
+    ///
+    /// Compares with the latest snapshot on or before that day. If history
+    /// doesn't go back that far, compares with the oldest snapshot instead.
+    /// Nil when there's no snapshot from before today yet.
+    public func change(
+        to currentNetWorth: Decimal,
+        overDays days: Int,
+        from now: Date,
+        calendar: Calendar = .current
+    ) -> NetWorthChange? {
+        let today = calendar.startOfDay(for: now)
+        let earlier = snapshots.filter { $0.date < today }
+        guard let oldest = earlier.first,
+              let target = calendar.date(byAdding: .day, value: -days, to: today)
+        else { return nil }
+
+        let baseline = earlier.last { $0.date <= target } ?? oldest
+        return NetWorthChange(amount: currentNetWorth - baseline.netWorth, since: baseline.date)
     }
 }
