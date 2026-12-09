@@ -11,13 +11,47 @@ Needs macOS 14+ and Swift (Xcode or the Command Line Tools: `xcode-select --inst
 open "Net Worth.app"
 ```
 
+## Run the tests
+
+Needs the full Xcode (the Command Line Tools alone can't run Swift tests).
+
+```bash
+swift test
+```
+
+## Project structure
+
+```
+Sources/
+├── NetWorthCore/          Data models and calculations. No UI code.
+│   ├── Models/            PortfolioItem protocol, StockHolding, BondHolding,
+│   │                      CashAccount, Debt, ItemKind, PortfolioSection
+│   ├── Portfolio.swift    All items, totals, net worth, P&L
+│   └── Services/          Storage behind a protocol (PortfolioRepository)
+└── NetWorth/              The Mac app. Screens only.
+    ├── App/               Entry point; connects store and repository
+    ├── Stores/            PortfolioStore: what the screens read and change
+    └── Views/             Sidebar, Overview, Holdings (list + form per type),
+                           Components (shared building blocks)
+Tests/NetWorthCoreTests/   Tests for the money math
+```
+
+Rules that keep it easy to maintain:
+
+- All money math lives in `NetWorthCore`. Screens never calculate.
+- Money uses `Decimal`, not `Double`, so amounts stay exact.
+- Storage and (later) price APIs sit behind protocols, so they can be swapped without touching screens.
+- To add a new kind of item: add a case to `ItemKind`, a model conforming to `PortfolioItem`, an array in `Portfolio`, and a list/form view.
+
 ## Progress
 
 - [x] Step 1: App window
-- [ ] Step 2: Add and list holdings
-- [ ] Step 3: Save data on this Mac
-- [ ] Step 4: Net worth overview and charts
+- [x] Step 2: Add and list holdings (sidebar sections, forms, unrealized P&L)
+- [ ] Step 3: Save data on this Mac, plus daily snapshots
+- [ ] Step 4: Overview: net worth cards and stock P&L
 - [ ] Step 5: Settings screen with Keychain for API keys
-- [ ] Step 6: Live prices (Finnhub, CoinGecko)
-- [ ] Step 7: Bond and savings rates (FRED)
-- [ ] Step 8: Automatic bank balances (SimpleFIN)
+- [ ] Step 6: Live prices, including today's P&L
+- [ ] Step 7: Charts: net worth curve and P&L curve
+- [ ] Step 8: Bonds and interest rates
+- [ ] Later: Transactions for realized P&L and backfilled history
+- [ ] Later: Automatic bank balances
