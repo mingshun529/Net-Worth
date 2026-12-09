@@ -4,6 +4,8 @@ import NetWorthCore
 /// Stocks, ETFs and crypto: one row per stock with its value and P&L.
 struct StockListView: View {
     @EnvironmentObject private var store: PortfolioStore
+    /// Opens a stock's page (double-click or "Open").
+    let onOpen: (UUID) -> Void
     @State private var selection = Set<UUID>()
     @State private var sortOrder = [KeyPathComparator(\StockRow.value, order: .reverse)]
     @State private var editing: StockHolding?
@@ -63,6 +65,8 @@ struct StockListView: View {
         }
         .itemTableActions(
             selection: selection,
+            onOpen: onOpen,
+            editTitle: "Edit details…",
             onEdit: { id in editing = store.portfolio.stock(id: id) },
             onDelete: store.delete
         )
@@ -154,7 +158,7 @@ struct StockForm: View {
                     LabeledContent("Shares", value: position.shares.formatted())
                     LabeledContent("Average cost", value: position.averageCost?.currency ?? "—")
                     LabeledContent("Realized P&L") { PnLText(amount: position.realizedPnL) }
-                    Text("Worked out from \(stock.trades.count) trade\(stock.trades.count == 1 ? "" : "s"). Adding buys and sells here is coming next.")
+                    Text("Worked out from \(stock.trades.count) trade\(stock.trades.count == 1 ? "" : "s"). Add or change buys and sells on the stock's page.")
                         .font(.callout)
                         .foregroundStyle(.secondary)
                 }

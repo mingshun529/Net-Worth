@@ -56,6 +56,7 @@ Sources/
     ├── Stores/            PortfolioStore: what the screens read and change
     └── Views/             Sidebar, Overview (one file per panel),
                            Holdings (list + form per type),
+                           Stocks (stock page, trade table, trade form),
                            Components (shared building blocks, card style)
 Tests/NetWorthCoreTests/   Tests for the money math
 ```
@@ -75,7 +76,7 @@ Rules that keep it easy to maintain:
 - [x] Step 4: Overview: net worth cards and stock P&L
 - [x] Step 5: Stock search and auto-filled price in the Add form (Yahoo)
 - [x] Step 6: Trades engine: buys, sells, dividends; FIFO and average cost; realized P&L and total return
-- [ ] Step 7: Stock detail page, Add trade form, realized P&L on the Overview
+- [x] Step 7: Stock detail page, Add trade form, realized P&L on the Overview
 - [ ] Step 8: Refresh prices, "last updated", and today's P&L
 - [ ] Step 9: Charts: net worth curve and P&L curve
 - [ ] Later: Import trades from a broker CSV, Settings and Keychain, bonds and rates, automatic bank balances

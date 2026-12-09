@@ -45,20 +45,30 @@ struct ItemListScreen<Content: View>: View {
 }
 
 extension View {
-    /// Right-click menu (Edit, Delete), double-click to edit, and the
-    /// Delete key, for any table of portfolio items.
+    /// Right-click menu (Open, Edit, Delete), double-click, and the Delete
+    /// key, for any table of rows identified by UUID.
+    ///
+    /// With `onOpen`, double-click opens the row (e.g. a stock's page);
+    /// without it, double-click edits.
     func itemTableActions(
         selection: Set<UUID>,
+        onOpen: ((UUID) -> Void)? = nil,
+        editTitle: String = "Edit…",
         onEdit: @escaping (UUID) -> Void,
         onDelete: @escaping (Set<UUID>) -> Void
     ) -> some View {
         self
             .contextMenu(forSelectionType: UUID.self) { ids in
-                Button("Edit…") { if let id = ids.first { onEdit(id) } }
+                if let onOpen {
+                    Button("Open") { if let id = ids.first { onOpen(id) } }
+                        .disabled(ids.count != 1)
+                }
+                Button(editTitle) { if let id = ids.first { onEdit(id) } }
                     .disabled(ids.count != 1)
                 Button("Delete", role: .destructive) { onDelete(ids) }
             } primaryAction: { ids in
-                if let id = ids.first { onEdit(id) }
+                guard let id = ids.first else { return }
+                (onOpen ?? onEdit)(id)
             }
             .onDeleteCommand { onDelete(selection) }
     }

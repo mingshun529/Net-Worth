@@ -1,12 +1,14 @@
 import SwiftUI
 import NetWorthCore
 
-/// Stock P&L: total unrealized gain or loss, value vs cost,
-/// and the best and worst performers.
-/// "Today" P&L is added in Step 6 (needs live prices).
+/// Stock P&L across all stocks: total return, split into realized,
+/// unrealized and dividends, plus this year's realized profit.
+/// "Today" P&L comes with price refresh (needs yesterday's close).
 struct StockPnLPanel: View {
     let portfolio: Portfolio
     let onOpenStocks: () -> Void
+
+    private var year: Int { Calendar.current.component(.year, from: .now) }
 
     var body: some View {
         Panel(title: "Stock P&L") {
@@ -16,17 +18,26 @@ struct StockPnLPanel: View {
                 Button("Add stocks", action: onOpenStocks)
             } else {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("Unrealized")
+                    Text("Total return")
                         .font(.subheadline)
                         .foregroundStyle(.secondary)
-                    PnLText(amount: portfolio.stockUnrealizedPnL,
-                            percent: portfolio.stockUnrealizedPnLPercent)
+                    PnLText(amount: portfolio.stockTotalReturn,
+                            percent: portfolio.stockTotalReturnPercent)
                         .font(.title2.weight(.semibold))
                 }
                 Divider()
-                LabeledContent("Value", value: portfolio.total(of: .stock).currency)
-                LabeledContent("Cost", value: portfolio.stockCostBasis.currency)
-                if portfolio.stocks.count > 1 {
+                LabeledContent("Realized") { PnLText(amount: portfolio.stockRealizedPnL) }
+                LabeledContent("Unrealized") { PnLText(amount: portfolio.stockUnrealizedPnL) }
+                if portfolio.stockDividends != 0 {
+                    LabeledContent("Dividends") { PnLText(amount: portfolio.stockDividends) }
+                }
+                Divider()
+                LabeledContent("Realized in \(String(year))") {
+                    PnLText(amount: portfolio.stockRealizedPnL(inYear: year))
+                }
+                LabeledContent("Net invested", value: portfolio.stockNetInvested.currency)
+                LabeledContent("Market value", value: portfolio.total(of: .stock).currency)
+                if portfolio.openStocks.count > 1 {
                     Divider()
                     performer("Best", portfolio.bestPerformingStock)
                     performer("Worst", portfolio.worstPerformingStock)
