@@ -1,25 +1,24 @@
 import Foundation
 
-/// Somewhere a portfolio can be loaded from and saved to.
+/// Somewhere the app's data can be loaded from and saved to.
 ///
 /// The app only talks to this protocol, so the storage can be swapped
-/// without changing any screen. Step 2 uses `InMemoryPortfolioRepository`;
-/// Step 3 adds one that saves to a file on your Mac.
+/// without changing any screen.
 public protocol PortfolioRepository: AnyObject {
-    func load() throws -> Portfolio
-    func save(_ portfolio: Portfolio) throws
+    func load() throws -> SavedData
+    func save(_ data: SavedData) throws
 }
 
-/// Keeps the portfolio in memory only. Everything is lost when the app quits.
-/// Useful for now, and for tests and previews later.
+/// Keeps data in memory only. Everything is lost when the app quits.
+/// Used by tests and previews.
 public final class InMemoryPortfolioRepository: PortfolioRepository {
-    private var stored: Portfolio
+    private var stored: SavedData
 
-    public init(_ initial: Portfolio = Portfolio()) {
+    public init(_ initial: SavedData = SavedData()) {
         stored = initial
     }
 
-    public func load() throws -> Portfolio { stored }
+    public func load() throws -> SavedData { stored }
 
-    public func save(_ portfolio: Portfolio) throws { stored = portfolio }
+    public func save(_ data: SavedData) throws { stored = data }
 }

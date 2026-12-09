@@ -34,12 +34,26 @@ struct OverviewView: View {
                                 Text("From bonds and cash").foregroundStyle(.secondary)
                             }
                         }
+                        historyNote
                     }
                     .padding(24)
                 }
             }
         }
         .navigationTitle("Overview")
+    }
+
+    /// Shows that daily history is being collected for the charts (Step 7).
+    @ViewBuilder private var historyNote: some View {
+        if let first = store.history.first {
+            let days = store.history.snapshots.count
+            Label(
+                "\(days) day\(days == 1 ? "" : "s") of history saved since \(first.date.formatted(date: .abbreviated, time: .omitted))",
+                systemImage: "clock.arrow.circlepath"
+            )
+            .font(.callout)
+            .foregroundStyle(.secondary)
+        }
     }
 
     private var emptyState: some View {
