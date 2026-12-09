@@ -7,13 +7,18 @@ cd "$(dirname "$0")"
 swift build -c release
 
 # 2. Wrap the program in a Mac app bundle (a folder macOS treats as an app).
+#    It's assembled and signed in a temporary folder outside iCloud: iCloud
+#    keeps re-adding Finder labels to files in synced folders like Desktop,
+#    and codesign rejects them ("... or similar detritus not allowed").
 APP="Net Worth.app"
-rm -rf "$APP"
-mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
-cp .build/release/NetWorth "$APP/Contents/MacOS/NetWorth"
+STAGE="$(mktemp -d)"
+trap 'rm -rf "$STAGE"' EXIT
+BUNDLE="$STAGE/$APP"
+mkdir -p "$BUNDLE/Contents/MacOS" "$BUNDLE/Contents/Resources"
+cp .build/release/NetWorth "$BUNDLE/Contents/MacOS/NetWorth"
 
 # 3. Info.plist describes the app to macOS (name, id, minimum version).
-cat > "$APP/Contents/Info.plist" <<'PLIST'
+cat > "$BUNDLE/Contents/Info.plist" <<'PLIST'
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
@@ -32,11 +37,12 @@ cat > "$APP/Contents/Info.plist" <<'PLIST'
 </plist>
 PLIST
 
-# 4. Remove hidden file labels (extended attributes). Folders synced by
-#    iCloud, like Desktop, add Finder/iCloud labels that codesign rejects
-#    ("resource fork, Finder information, or similar detritus not allowed").
-xattr -cr "$APP"
+# 4. Sign it locally so macOS will open it on this Mac.
+xattr -cr "$BUNDLE"
+codesign --force --sign - "$BUNDLE"
 
-# 5. Sign it locally so macOS will open it on this Mac.
-codesign --force --sign - "$APP"
+# 5. Copy the signed app into this folder. Labels iCloud adds afterwards
+#    don't stop it from opening.
+rm -rf "$APP"
+ditto "$BUNDLE" "$APP"
 echo "Built: $(pwd)/$APP"
