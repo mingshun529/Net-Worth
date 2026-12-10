@@ -107,16 +107,20 @@ struct ReturnTrendPanel: View {
 
     var body: some View {
         Panel(title: "Total return over time") {
-            Button("Open Performance", action: onOpen)
-                .buttonStyle(.link)
+            HStack(spacing: 16) {
+                CompareToggles()
+                Button("Open Performance", action: onOpen)
+                    .buttonStyle(.link)
+            }
         } content: {
+            ReturnComparison(points: points, benchmarks: benchmarks, range: .all)
             TotalReturnChart(points: points, benchmarks: benchmarks, height: 130, interactive: false)
         }
     }
 }
 
 /// "Compare: ☑ S&P 500 ☑ Nasdaq 100". Remembered in your data file.
-private struct CompareToggles: View {
+struct CompareToggles: View {
     @EnvironmentObject private var store: PortfolioStore
 
     var body: some View {
@@ -135,48 +139,61 @@ private struct CompareToggles: View {
     }
 }
 
-/// "You +$2,217 · S&P 500 +$1,249 (you're $968 ahead) · ..." over the range.
-private struct ReturnComparison: View {
+/// "You +$2,295 · S&P 500 +$1,323 (you're $972 ahead) · ..." over the range.
+struct ReturnComparison: View {
     let points: [StockHistoryPoint]
     let benchmarks: [BenchmarkLine]
     let range: ChartRange
 
     var body: some View {
         if let first = points.first, let last = points.last {
-            let yours = last.totalReturn - first.totalReturn
-            HStack(spacing: 18) {
-                item(title: "You", color: .accentColor, amount: yours)
+            let yours = change(first: first.totalReturn, last: last.totalReturn)
+            HStack(alignment: .top, spacing: 28) {
+                block(title: "You", color: .accentColor, amount: yours, note: nil)
                 ForEach(benchmarks) { line in
                     if let theirs = change(line) {
                         let gap = yours - theirs
-                        HStack(spacing: 6) {
-                            item(title: line.benchmark.title, color: line.benchmark.color, amount: theirs)
-                            Text(gap >= 0 ? "you're \(gap.currency) ahead" : "you're \((-gap).currency) behind")
-                                .foregroundStyle(gap >= 0 ? .green : .red)
-                        }
+                        block(title: line.benchmark.title, color: line.benchmark.color, amount: theirs,
+                              note: Text(gap >= 0 ? "you're \(gap.currency) ahead" : "you're \((-gap).currency) behind")
+                                  .foregroundStyle(gap >= 0 ? Color.green : Color.red))
                     }
                 }
-                Spacer()
+                Spacer(minLength: 0)
                 Text(range == .all ? "since \(first.date.formatted(.dateTime.month(.abbreviated).year()))" : "in \(range.rawValue)")
+                    .font(.caption)
                     .foregroundStyle(.secondary)
             }
-            .font(.callout)
         }
     }
 
-    /// The benchmark's return over the same range.
+    /// Over everything, the whole return (it starts from zero); over a
+    /// range, how much it changed during that range.
+    private func change(first: Decimal, last: Decimal) -> Decimal {
+        range == .all ? last : last - first
+    }
+
     private func change(_ line: BenchmarkLine) -> Decimal? {
         guard let first = line.points.first, let last = line.points.last else { return nil }
-        // Before your first trade in the range there's nothing to compare.
-        return last.totalReturn - (first.date == points.first?.date ? first.totalReturn : 0)
+        // A benchmark line that starts later than yours started from zero.
+        let startsTogether = first.date == points.first?.date
+        return range == .all || !startsTogether ? last.totalReturn : last.totalReturn - first.totalReturn
     }
 
-    private func item(title: String, color: Color, amount: Decimal) -> some View {
-        HStack(spacing: 5) {
-            Circle().fill(color).frame(width: 7, height: 7)
-            Text(title).foregroundStyle(.secondary)
+    private func block(title: String, color: Color, amount: Decimal, note: Text?) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            HStack(spacing: 5) {
+                Circle().fill(color).frame(width: 7, height: 7)
+                Text(title).foregroundStyle(.secondary)
+            }
+            .font(.caption)
             PnLText(amount: amount)
+                .font(.title3.weight(.semibold))
+            if let note {
+                note.font(.caption)
+            }
         }
+        .lineLimit(1)
+        .fixedSize()
     }
 }
 
