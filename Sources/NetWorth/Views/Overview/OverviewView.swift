@@ -25,7 +25,8 @@ struct OverviewView: View {
                             change: store.history.change(to: portfolio.netWorth, overDays: 30, from: .now)
                         )
                         if store.stockHistory.count > 1 {
-                            ReturnTrendPanel(points: store.stockHistory, onOpen: { open(.performance) })
+                            ReturnTrendPanel(points: store.stockHistory, benchmarks: store.shownBenchmarkLines,
+                                             onOpen: { open(.performance) })
                         }
                         AllocationPanel(slices: portfolio.allocation)
                         HStack(alignment: .top, spacing: 16) {
