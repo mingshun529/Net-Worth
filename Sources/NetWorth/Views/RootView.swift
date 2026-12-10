@@ -12,6 +12,8 @@ enum SidebarDestination: Hashable {
 struct RootView: View {
     @EnvironmentObject private var store: PortfolioStore
     @State private var destination: SidebarDestination? = .overview
+    /// The stock pages open on top of the Stocks list (empty = the list).
+    @State private var stockPath: [UUID] = []
 
     /// How old prices can get before they're refreshed automatically.
     private static let priceMaxAge: TimeInterval = 15 * 60
@@ -22,11 +24,11 @@ struct RootView: View {
         } detail: {
             switch destination ?? .overview {
             case .overview:
-                OverviewView(open: { destination = $0 })
+                OverviewView(open: { destination = $0 }, openStock: openStock)
             case .performance:
                 PerformanceView()
             case .list(.stock):
-                StocksScreen()
+                StocksScreen(path: $stockPath)
             case .list(.bond):
                 BondListView()
             case .list(.cash):
@@ -34,6 +36,10 @@ struct RootView: View {
             case .list(.debt):
                 DebtListView()
             }
+        }
+        // Leaving Stocks from the sidebar goes back to the list next time.
+        .onChange(of: destination) { _, new in
+            if new != .list(.stock) { stockPath = [] }
         }
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
@@ -58,5 +64,11 @@ struct RootView: View {
         } message: {
             Text(store.errorMessage ?? "")
         }
+    }
+
+    /// Shows the Stocks section with this stock's page open.
+    private func openStock(_ id: UUID) {
+        destination = .list(.stock)
+        stockPath = [id]
     }
 }

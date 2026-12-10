@@ -10,6 +10,20 @@ public struct AllocationSlice: Identifiable, Equatable {
     public var id: ItemKind { kind }
 }
 
+/// One stock's slice of your stocks, e.g. "NVDA: $3,100, 24%".
+public struct HoldingSlice: Identifiable, Equatable {
+    public let stockID: UUID
+    public let name: String
+    public let ticker: String
+    public let value: Decimal
+    /// Fraction of all your stocks' value (0.24 = 24%).
+    public let share: Decimal
+
+    public var id: UUID { stockID }
+    /// The ticker, or the name if there's no ticker.
+    public var label: String { ticker.isEmpty ? name : ticker }
+}
+
 /// Numbers for the Overview screen. Kept in Core so the screen only displays them.
 extension Portfolio {
     /// How your assets are split across kinds, largest first. Debts aren't
@@ -31,6 +45,18 @@ extension Portfolio {
     }
 
     // MARK: Stocks
+
+    /// Every stock you hold with its share of your stocks, largest first.
+    /// Empty when your stocks are worth nothing.
+    public var holdingSlices: [HoldingSlice] {
+        let total = openStocks.sum(\.value)
+        guard total > 0 else { return [] }
+        return openStocks
+            .filter { $0.value > 0 }
+            .sorted { $0.value > $1.value }
+            .map { HoldingSlice(stockID: $0.id, name: $0.name, ticker: $0.normalizedTicker,
+                                value: $0.value, share: $0.value / total) }
+    }
 
     /// Your biggest open stock positions by value.
     public func largestStocks(limit: Int) -> [StockHolding] {
