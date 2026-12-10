@@ -15,6 +15,9 @@ public struct Portfolio: Codable, Equatable {
     /// the US rate for investors outside the US without a tax treaty.
     /// Optional so files saved before this setting still load.
     public var dividendTaxRate: Decimal?
+    /// Index funds shown next to your return on the Performance charts.
+    /// Nil means both (see `effectiveBenchmarks`). Optional for older files.
+    public var comparedBenchmarks: [Benchmark]?
 
     public static let defaultDividendTaxRate = Decimal(string: "0.3")!
 

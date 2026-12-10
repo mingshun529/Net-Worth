@@ -10,6 +10,8 @@ struct OverviewView: View {
     @EnvironmentObject private var store: PortfolioStore
     /// Lets the overview jump to a list screen in the sidebar.
     let open: (SidebarDestination) -> Void
+    /// Opens one stock's page.
+    let openStock: (UUID) -> Void
 
     private var portfolio: Portfolio { store.portfolio }
 
@@ -25,7 +27,8 @@ struct OverviewView: View {
                             change: store.history.change(to: portfolio.netWorth, overDays: 30, from: .now)
                         )
                         if store.stockHistory.count > 1 {
-                            ReturnTrendPanel(points: store.stockHistory, onOpen: { open(.performance) })
+                            ReturnTrendPanel(points: store.stockHistory, benchmarks: store.shownBenchmarkLines,
+                                             onOpen: { open(.performance) })
                         }
                         AllocationPanel(slices: portfolio.allocation)
                         HStack(alignment: .top, spacing: 16) {
@@ -36,7 +39,7 @@ struct OverviewView: View {
                             }
                         }
                         if !portfolio.openStocks.isEmpty {
-                            TopHoldingsPanel(portfolio: portfolio, onSeeAll: { open(.list(.stock)) })
+                            TopHoldingsPanel(portfolio: portfolio, onSeeAll: { open(.list(.stock)) }, onOpenStock: openStock)
                         }
                         historyNote
                     }
