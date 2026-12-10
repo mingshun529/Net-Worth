@@ -28,7 +28,7 @@ struct InterestPanel: View {
                     .foregroundStyle(.secondary)
                 ForEach(maturities) { bond in
                     LabeledContent {
-                        Text(bond.amount.compactCurrency).monospacedDigit()
+                        Text(bond.principal.compactCurrency).monospacedDigit()
                     } label: {
                         VStack(alignment: .leading, spacing: 1) {
                             Text(bond.name).lineLimit(1)

@@ -35,7 +35,7 @@ struct TradeTable: View {
                     Text(row.trade.kind == .dividend ? "—" : row.trade.price.currency).monospacedDigit()
                 }
                 .width(min: 70, ideal: 90)
-                TableColumn("Fee") { row in
+                TableColumn("Fee / tax") { row in
                     Text(row.trade.fee == 0 ? "—" : row.trade.fee.currency).monospacedDigit()
                 }
                 .width(min: 50, ideal: 60)

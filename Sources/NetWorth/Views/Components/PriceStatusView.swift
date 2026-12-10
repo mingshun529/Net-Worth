@@ -8,7 +8,7 @@ struct PriceStatusView: View {
 
     var body: some View {
         HStack(spacing: 8) {
-            if !store.priceRefreshFailures.isEmpty {
+            if !store.priceRefreshFailures.isEmpty || store.bondPriceFailure != nil {
                 Image(systemName: "exclamationmark.triangle")
                     .foregroundStyle(.orange)
                     .help(failureHelp)
@@ -49,6 +49,7 @@ struct PriceStatusView: View {
         let lines = store.priceRefreshFailures
             .sorted { $0.key < $1.key }
             .map { "\($0.key): \($0.value)" }
+            + (store.bondPriceFailure.map { ["Treasury rates (bonds): \($0)"] } ?? [])
         return "Couldn't update:\n" + lines.joined(separator: "\n")
     }
 }

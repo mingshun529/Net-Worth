@@ -30,7 +30,10 @@ struct OverviewView: View {
                         AllocationPanel(slices: portfolio.allocation)
                         HStack(alignment: .top, spacing: 16) {
                             StockPnLPanel(portfolio: portfolio, onOpenStocks: { open(.list(.stock)) })
-                            InterestPanel(portfolio: portfolio)
+                            VStack(spacing: 16) {
+                                InterestPanel(portfolio: portfolio)
+                                DividendsPanel(portfolio: portfolio, upcoming: store.upcomingDividends)
+                            }
                         }
                         if !portfolio.openStocks.isEmpty {
                             TopHoldingsPanel(portfolio: portfolio, onSeeAll: { open(.list(.stock)) })

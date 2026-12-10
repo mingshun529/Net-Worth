@@ -9,6 +9,8 @@ struct FormSheet<Fields: View>: View {
     let problem: String?
     let onSave: () -> Void
     let onDelete: () -> Void
+    /// False hides the Delete button (e.g. for automatic entries).
+    var canDelete = true
     @ViewBuilder let fields: () -> Fields
 
     @Environment(\.dismiss) private var dismiss
@@ -24,7 +26,7 @@ struct FormSheet<Fields: View>: View {
                 .formStyle(.grouped)
 
             HStack {
-                if !isNew {
+                if !isNew && canDelete {
                     Button("Delete", role: .destructive) { confirmingDelete = true }
                 }
                 if let problem {

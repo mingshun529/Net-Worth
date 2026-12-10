@@ -132,35 +132,36 @@ public struct StockHistoryLoader {
         self.provider = provider
     }
 
-    /// Fetches daily closes for every traded ticker (in parallel), from the
-    /// first trade until `today`. Tickers that fail are listed in `failures`.
-    public func loadCloses(for portfolio: Portfolio, today: Date)
-        async -> (closes: [String: [DailyClose]], failures: [String: String])
+    /// Fetches past prices and dividends for every traded ticker (in
+    /// parallel), from the first trade until `today`. Tickers that fail are
+    /// listed in `failures`.
+    public func loadHistories(for portfolio: Portfolio, today: Date)
+        async -> (histories: [String: PriceHistory], failures: [String: String])
     {
         let stocks = portfolio.stocks.filter { !$0.trades.isEmpty && !$0.normalizedTicker.isEmpty }
         guard let firstTrade = stocks.flatMap(\.trades).map(\.date).min() else { return ([:], [:]) }
         let start = Calendar.current.date(byAdding: .day, value: -7, to: firstTrade) ?? firstTrade
         let tickers = Set(stocks.map(\.normalizedTicker))
 
-        return await withTaskGroup(of: (String, Result<[DailyClose], Error>).self) { group in
+        return await withTaskGroup(of: (String, Result<PriceHistory, Error>).self) { group in
             for ticker in tickers {
                 group.addTask {
                     do {
-                        return (ticker, .success(try await provider.dailyCloses(for: ticker, from: start, to: today)))
+                        return (ticker, .success(try await provider.priceHistory(for: ticker, from: start, to: today)))
                     } catch {
                         return (ticker, .failure(error))
                     }
                 }
             }
-            var closes: [String: [DailyClose]] = [:]
+            var histories: [String: PriceHistory] = [:]
             var failures: [String: String] = [:]
             for await (ticker, outcome) in group {
                 switch outcome {
-                case .success(let series): closes[ticker] = series
+                case .success(let history): histories[ticker] = history
                 case .failure(let error): failures[ticker] = error.localizedDescription
                 }
             }
-            return (closes, failures)
+            return (histories, failures)
         }
     }
 }
