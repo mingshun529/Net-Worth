@@ -6,6 +6,7 @@ enum SidebarDestination: Hashable {
     case overview
     case performance
     case list(ItemKind)
+    case spending
 }
 
 /// The main window: sidebar on the left, the selected screen on the right.
@@ -35,6 +36,8 @@ struct RootView: View {
                 CashListView()
             case .list(.debt):
                 DebtListView()
+            case .spending:
+                SpendingScreen()
             }
         }
         // Leaving Stocks from the sidebar goes back to the list next time.

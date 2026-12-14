@@ -22,8 +22,27 @@ struct SidebarView: View {
                     }
                 }
             }
+
+            Section("Budget") {
+                HStack {
+                    Label("Spending", systemImage: "cart")
+                    Spacer()
+                    if thisMonthSpending > 0 {
+                        Text(thisMonthSpending.money(.myr, cents: false))
+                            .foregroundStyle(.secondary)
+                            .monospacedDigit()
+                            .help("Spent this month, in ringgit")
+                    }
+                }
+                .tag(SidebarDestination.spending)
+            }
         }
         .navigationSplitViewColumnWidth(min: 210, ideal: 240)
+    }
+
+    /// This month's spending, SGD converted to ringgit.
+    private var thisMonthSpending: Decimal {
+        store.spending.summary(for: SpendingMonth(containing: .now), scope: .totalInMYR, today: .now).total
     }
 }
 

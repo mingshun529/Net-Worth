@@ -39,6 +39,8 @@ The **Total return over time** chart can show what the same money would have mad
 
 ## Spending in SGD and MYR
 
+Open **Spending** in the sidebar (under Budget). The **Expenses** tab lists a month's expenses, newest first; use the arrows to change month, search notes and categories, and filter by category or currency. Add one with the **+** button or **⌘N** (File ▸ New Expense; this replaces File ▸ New Window, which the app didn't need). Double-click to edit; right-click or press Delete to remove. In the form, pick a category or make one with **New**. **⋯ ▸ Edit categories** renames, recolours, reorders (drag) and deletes categories; a deleted category's expenses move to Others. The **In MYR** column shows "≈" while a rate is today's estimate and "—" until a rate is known.
+
 Expenses are logged in SGD or MYR. To show everything in ringgit, each SGD expense is converted at the **SGD → MYR rate of the day you spent it** (Yahoo's `SGDMYR=X`, the same free source as stock prices; only the currency pair is sent, never your amounts). Once that day is over, its closing rate is locked in, so your past totals don't change when the rate moves. Weekends and holidays use the last close before them.
 
 An expense from today, or one added while offline, uses the latest rate the app has as an estimate and gets its day's rate on the next refresh. Rates refresh with your stock prices, only if you've logged spending.
@@ -52,6 +54,14 @@ Describe a bond like your broker does: **face value** (what you get back at matu
 US Treasuries are valued every day from the **US Treasury daily yield curve** (home.treasury.gov, free, no key): the app reads the market yield for the time left to maturity, works out the bond's price, and adds the interest earned since the last coupon. Checked against a broker: 98.436 vs 98.4375. Rates are published once per business day, so they're refreshed every few hours with your stock prices.
 
 Interest is coupon × face value, paid twice a year. Each bond shows its price vs what you paid, gain, yield to maturity, next coupon and, if you enter the purchase date, the yield you locked in and interest received. Bonds that aren't Treasuries (turn off "US Treasury") use the value you type.
+
+## Try the app with test data
+
+Debug builds can use a different data file, so you can try things without touching your real data:
+
+```bash
+NETWORTH_DATA_FILE=/tmp/networth-test.json swift run
+```
 
 ## Run the tests
 
