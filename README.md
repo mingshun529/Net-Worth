@@ -37,6 +37,12 @@ Dividends are added automatically: the app downloads each stock's dividend histo
 
 The **Total return over time** chart can show what the same money would have made in an index fund: **SPY** (S&P 500) and **QQQ** (Nasdaq 100). Every buy is replaced by buying the same dollar amount of the fund on the same day, and every sell by selling the same dollar amount; the fund's dividends count after the same tax as yours. Switch each one on or off with the **Compare** checkboxes; the choice is saved. The line above the chart shows how far ahead or behind you are for the chosen range.
 
+## Spending in SGD and MYR
+
+Expenses are logged in SGD or MYR. To show everything in ringgit, each SGD expense is converted at the **SGD → MYR rate of the day you spent it** (Yahoo's `SGDMYR=X`, the same free source as stock prices; only the currency pair is sent, never your amounts). Once that day is over, its closing rate is locked in, so your past totals don't change when the rate moves. Weekends and holidays use the last close before them.
+
+An expense from today, or one added while offline, uses the latest rate the app has as an estimate and gets its day's rate on the next refresh. Rates refresh with your stock prices, only if you've logged spending.
+
 ## Bonds
 
 Describe a bond like your broker does: **face value** (what you get back at maturity), **coupon rate**, **maturity date**, and the **price you paid** per 100 of face value (you can type `98 9/32` or `98.28125`).

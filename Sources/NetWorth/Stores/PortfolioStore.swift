@@ -12,6 +12,8 @@ final class PortfolioStore: ObservableObject {
     @Published private(set) var history: NetWorthHistory
     /// Your expenses and spending categories (kept apart from net worth).
     @Published private(set) var spending: Spending
+    /// Why the last SGD → MYR rate download failed, or nil.
+    @Published private(set) var exchangeRateFailure: String?
     @Published var errorMessage: String?
     @Published private(set) var isRefreshingPrices = false
     /// Tickers that failed in the last price refresh, with the reason.
@@ -37,6 +39,8 @@ final class PortfolioStore: ObservableObject {
     private let priceRefresher: PriceRefresher
     private let historyLoader: StockHistoryLoader
     private let yieldCurveProvider: any YieldCurveProvider
+    private let exchangeRateLoader: ExchangeRateLoader
+    private var isLoadingRates = false
     /// Past prices and dividends by ticker, kept so the history and
     /// dividends can be redone instantly after every change, without
     /// downloading again.
@@ -56,6 +60,7 @@ final class PortfolioStore: ObservableObject {
         self.repository = repository
         self.priceRefresher = PriceRefresher(provider: marketData)
         self.historyLoader = StockHistoryLoader(provider: marketData)
+        self.exchangeRateLoader = ExchangeRateLoader(provider: marketData)
         self.yieldCurveProvider = yieldCurveProvider
         self.now = now
 
@@ -245,10 +250,15 @@ final class PortfolioStore: ObservableObject {
 
     // MARK: Spending
 
-    /// Adds a new expense or updates an existing one.
+    /// Adds a new expense or updates an existing one. An SGD expense gets
+    /// the last known rate straight away, then its day's rate once online.
     func saveExpense(_ expense: Expense) {
         spending.save(expense)
+        spending.applyRates(closes: [], today: now())
         saveSpending()
+        if spending.needsRates {
+            Task { await refreshExchangeRates() }
+        }
     }
 
     func deleteExpenses(ids: Set<UUID>) {
@@ -267,6 +277,34 @@ final class PortfolioStore: ObservableObject {
     func deleteCategory(id: UUID) {
         spending.deleteCategory(id: id)
         saveSpending()
+    }
+
+    /// Downloads SGD → MYR rates if an expense still needs its day's rate
+    /// or the latest rate is older than `maxAge` seconds.
+    func refreshExchangeRatesIfNeeded(maxAge: TimeInterval) async {
+        guard !spending.isEmpty else { return }
+        let rateIsOld = spending.latestRate.map { now().timeIntervalSince($0.date) >= maxAge } ?? true
+        guard spending.needsRates || rateIsOld else { return }
+        await refreshExchangeRates()
+    }
+
+    /// Gets the latest rate (and past daily rates if any expense needs
+    /// them), gives each SGD expense its rate, then saves.
+    func refreshExchangeRates() async {
+        guard !isLoadingRates, !isReadOnly else { return }
+        isLoadingRates = true
+        defer { isLoadingRates = false }
+
+        let result = await exchangeRateLoader.load(historyFrom: spending.oldestDateNeedingRate, today: now())
+        exchangeRateFailure = result.failure
+        // Applied to spending as it is now, in case it was edited meanwhile.
+        if let latest = result.latest {
+            spending.setLatestRate(latest)
+        }
+        spending.applyRates(closes: result.closes, today: now())
+        if result.latest != nil || !result.closes.isEmpty {
+            saveSpending()
+        }
     }
 
     func reorderCategories(_ ids: [UUID]) {

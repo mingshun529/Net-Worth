@@ -10,11 +10,19 @@ public struct Spending: Codable, Equatable {
     /// In the order you chose. "Others" is always last.
     public private(set) var categories: [SpendingCategory]
     /// Newest first.
-    public private(set) var expenses: [Expense]
+    public internal(set) var expenses: [Expense]
+    /// The last SGD → MYR rate downloaded, kept so new expenses get a
+    /// rate even when you're offline. Nil until the first download.
+    public internal(set) var latestRate: ExchangeRate?
 
-    public init(categories: [SpendingCategory] = SpendingCategory.defaults, expenses: [Expense] = []) {
+    public init(
+        categories: [SpendingCategory] = SpendingCategory.defaults,
+        expenses: [Expense] = [],
+        latestRate: ExchangeRate? = nil
+    ) {
         self.categories = categories
         self.expenses = []
+        self.latestRate = latestRate
         ensureOthersIsLast()
         for expense in expenses { save(expense) }
     }
@@ -23,7 +31,8 @@ public struct Spending: Codable, Equatable {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         self.init(
             categories: try container.decode([SpendingCategory].self, forKey: .categories),
-            expenses: try container.decode([Expense].self, forKey: .expenses)
+            expenses: try container.decode([Expense].self, forKey: .expenses),
+            latestRate: try container.decodeIfPresent(ExchangeRate.self, forKey: .latestRate)
         )
     }
 
@@ -40,10 +49,18 @@ public struct Spending: Codable, Equatable {
 
     /// Adds a new expense or updates the one with the same id.
     /// An expense in a category that doesn't exist goes to Others.
-    public mutating func save(_ expense: Expense) {
+    /// Changing an expense's day or currency drops its locked-in rate, so
+    /// the right day's rate is looked up again.
+    public mutating func save(_ expense: Expense, calendar: Calendar = .current) {
         var expense = expense.normalized()
         if !categories.contains(where: { $0.id == expense.categoryID }) {
             expense.categoryID = SpendingCategory.othersID
+        }
+        if let old = expenses.first(where: { $0.id == expense.id }),
+           old.currency != expense.currency || !calendar.isDate(old.date, inSameDayAs: expense.date),
+           expense.currency != .myr, expense.rateToMYR == old.rateToMYR {
+            expense.rateToMYR = nil
+            expense.rateIsEstimate = false
         }
         expenses.removeAll { $0.id == expense.id }
         let index = expenses.firstIndex { $0.date < expense.date } ?? expenses.endIndex
