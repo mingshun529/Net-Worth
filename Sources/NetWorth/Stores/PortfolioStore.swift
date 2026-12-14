@@ -10,6 +10,8 @@ import NetWorthCore
 final class PortfolioStore: ObservableObject {
     @Published private(set) var portfolio: Portfolio
     @Published private(set) var history: NetWorthHistory
+    /// Your expenses and spending categories (kept apart from net worth).
+    @Published private(set) var spending: Spending
     @Published var errorMessage: String?
     @Published private(set) var isRefreshingPrices = false
     /// Tickers that failed in the last price refresh, with the reason.
@@ -61,9 +63,11 @@ final class PortfolioStore: ObservableObject {
             let saved = try repository.load()
             portfolio = saved.portfolio
             history = saved.history
+            spending = saved.spending
         } catch {
             portfolio = Portfolio()
             history = NetWorthHistory()
+            spending = Spending()
             errorMessage = error.localizedDescription
             if case FilePortfolioRepository.LoadError.newerVersion = error {
                 isReadOnly = true
@@ -72,7 +76,7 @@ final class PortfolioStore: ObservableObject {
 
         // Record today's snapshot on launch, so history builds up
         // every day you open the app, even without changes.
-        if !portfolio.isEmpty {
+        if !portfolio.isEmpty || !spending.isEmpty {
             persist()
         }
     }
@@ -239,6 +243,48 @@ final class PortfolioStore: ObservableObject {
         persist()
     }
 
+    // MARK: Spending
+
+    /// Adds a new expense or updates an existing one.
+    func saveExpense(_ expense: Expense) {
+        spending.save(expense)
+        saveSpending()
+    }
+
+    func deleteExpenses(ids: Set<UUID>) {
+        guard !ids.isEmpty else { return }
+        spending.deleteExpenses(ids: ids)
+        saveSpending()
+    }
+
+    /// Adds a new category or updates an existing one.
+    func saveCategory(_ category: SpendingCategory) {
+        spending.save(category)
+        saveSpending()
+    }
+
+    /// Deletes a category; its expenses move to Others.
+    func deleteCategory(id: UUID) {
+        spending.deleteCategory(id: id)
+        saveSpending()
+    }
+
+    func reorderCategories(_ ids: [UUID]) {
+        spending.reorderCategories(ids)
+        saveSpending()
+    }
+
+    /// Writes everything without redoing dividends, bonds and charts,
+    /// since spending doesn't affect them.
+    private func saveSpending() {
+        guard !isReadOnly else { return }
+        do {
+            try repository.save(SavedData(portfolio: portfolio, history: history, spending: spending))
+        } catch {
+            errorMessage = "Couldn't save your changes: \(error.localizedDescription)"
+        }
+    }
+
     /// Updates today's snapshot and writes everything to storage.
     private func persist() {
         // Dividends depend on your trades, so redo them after every change.
@@ -253,7 +299,7 @@ final class PortfolioStore: ObservableObject {
         guard !isReadOnly else { return }
         history.record(portfolio, at: now())
         do {
-            try repository.save(SavedData(portfolio: portfolio, history: history))
+            try repository.save(SavedData(portfolio: portfolio, history: history, spending: spending))
         } catch {
             errorMessage = "Couldn't save your changes: \(error.localizedDescription)"
         }

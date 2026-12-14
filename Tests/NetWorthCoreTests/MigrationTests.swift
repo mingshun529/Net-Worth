@@ -52,6 +52,51 @@ struct MigrationTests {
         #expect(saved.history.first?.stockRealizedPnL == nil) // old snapshots didn't have it
     }
 
+    /// A version 2 file (Steps 6–12), before spending existed.
+    private let version2File = """
+    {
+      "version": 2,
+      "history": { "snapshots": [] },
+      "portfolio": {
+        "stocks": [], "bonds": [], "debts": [], "costBasisMethod": "fifo",
+        "cashAccounts": [ { "id": "22222222-2222-2222-2222-222222222222", "name": "Savings",
+                            "accountType": "savings", "balance": 1000, "interestRate": 4 } ]
+      }
+    }
+    """
+
+    @Test func version1AlsoGetsSpending() throws {
+        let saved = try SavedDataMigrator.decode(Data(version1File.utf8), decoder: decoder)
+
+        #expect(saved.spending == Spending())
+    }
+
+    @Test func version2KeepsPortfolioAndStartsSpendingEmpty() throws {
+        let saved = try SavedDataMigrator.decode(Data(version2File.utf8), decoder: decoder)
+
+        #expect(saved.version == SavedData.currentVersion)
+        #expect(saved.portfolio.cashAccounts.map(\.name) == ["Savings"])
+        #expect(saved.spending.isEmpty)
+        #expect(saved.spending.categories.map(\.name) == ["Rent", "Food", "Transport", "Others"])
+    }
+
+    @Test func repositoryUpgradesVersion2AndKeepsACopy() throws {
+        let folder = FileManager.default.temporaryDirectory
+            .appendingPathComponent("NetWorthMigration-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let fileURL = folder.appendingPathComponent("portfolio.json")
+        try Data(version2File.utf8).write(to: fileURL)
+
+        let repository = FilePortfolioRepository(fileURL: fileURL)
+        var loaded = try repository.load()
+        loaded.spending.save(Expense(amount: 9, currency: .myr))
+        try repository.save(loaded)
+
+        let copy = folder.appendingPathComponent("portfolio-v2-backup.json")
+        #expect(try Data(contentsOf: copy) == Data(version2File.utf8))
+        #expect(try repository.load() == loaded)
+    }
+
     @Test func repositoryUpgradesFileAndKeepsACopy() throws {
         let folder = FileManager.default.temporaryDirectory
             .appendingPathComponent("NetWorthMigration-\(UUID().uuidString)", isDirectory: true)

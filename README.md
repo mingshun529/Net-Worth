@@ -15,7 +15,7 @@ open "Net Worth.app"
 
 `~/Library/Application Support/NetWorthTracker/portfolio.json` (or **File → Show Data File in Finder**).
 
-It holds your holdings (stocks as a list of trades) plus one snapshot of your totals per day, which the charts will use later. The file stays on your Mac and is never part of this repository. Back it up if you care about your history.
+It holds your holdings (stocks as a list of trades), one snapshot of your totals per day for the charts, and your spending: expenses in SGD and MYR and the categories you sort them into (Rent, Food, Transport, Others, plus any you add). Spending is kept apart from your holdings and doesn't change your net worth. The file stays on your Mac and is never part of this repository. Back it up if you care about your history.
 
 ## Stock search and prices
 
@@ -60,7 +60,8 @@ Sources/
 ├── NetWorthCore/          Data models and calculations. No UI code.
 │   ├── Models/            PortfolioItem protocol, StockHolding, BondHolding,
 │   │                      CashAccount, Debt, Trade, ItemKind, PortfolioSection,
-│   │                      NetWorthSnapshot/History, SavedData (file format)
+│   │                      NetWorthSnapshot/History, SavedData (file format),
+│   │                      Expense, SpendingCategory
 │   ├── Positions/         Trades → position: PositionCalculator,
 │   │                      FIFO and average cost (strategy pattern);
 │   │                      StockHistory rebuilds past days for charts;
@@ -71,6 +72,7 @@ Sources/
 │   │                      the YieldCurveProvider protocol), BondPricer
 │   ├── Migrations/        Reads older save-file formats
 │   ├── Portfolio.swift    All items, totals, net worth
+│   ├── Spending.swift     Expenses and categories, and their rules
 │   ├── Portfolio+Stocks.swift    Realized, unrealized, total return
 │   ├── Portfolio+Insights.swift  Overview numbers: allocation, top
 │   │                      holdings, best/worst stock, interest

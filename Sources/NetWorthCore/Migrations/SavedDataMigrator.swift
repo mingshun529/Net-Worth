@@ -17,6 +17,8 @@ enum SavedDataMigrator {
         switch version(of: data, decoder: decoder) {
         case 1:
             return migrate(try decoder.decode(SavedDataV1.File.self, from: data))
+        case 2:
+            return migrate(try decoder.decode(SavedDataV2.File.self, from: data))
         default:
             return try decoder.decode(SavedData.self, from: data)
         }
@@ -46,7 +48,22 @@ enum SavedDataMigrator {
             debts: old.portfolio.debts,
             costBasisMethod: .fifo
         )
-        return SavedData(portfolio: portfolio, history: old.history)
+        // Then on to version 3, which adds spending.
+        return migrate(SavedDataV2.File(portfolio: portfolio, history: old.history))
+    }
+
+    /// Version 2 → 3: everything stays; spending starts empty with the
+    /// default categories.
+    static func migrate(_ old: SavedDataV2.File) -> SavedData {
+        SavedData(portfolio: old.portfolio, history: old.history, spending: Spending())
+    }
+}
+
+/// The version 2 file format (Steps 6–12): no spending yet.
+enum SavedDataV2 {
+    struct File: Decodable {
+        let portfolio: Portfolio
+        let history: NetWorthHistory
     }
 }
 
