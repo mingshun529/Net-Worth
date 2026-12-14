@@ -10,7 +10,7 @@ struct SpendingScreen: View {
     }
 
     @EnvironmentObject private var store: PortfolioStore
-    @State private var tab: Tab = .expenses
+    @State private var tab: Tab = .summary
     @State private var month = SpendingMonth(containing: .now)
     /// The expense being added or edited (shows the form).
     @State private var editing: Expense?
@@ -26,7 +26,7 @@ struct SpendingScreen: View {
             Divider()
             switch tab {
             case .summary:
-                SummaryPlaceholder()
+                SummaryTab(month: $month, onAdd: addExpense)
             case .expenses:
                 ExpensesTab(month: month, onAdd: addExpense, onEdit: { editing = $0 })
             }
@@ -103,17 +103,6 @@ private struct MonthHeader: View {
             Spacer()
         }
         .buttonStyle(.borderless)
-    }
-}
-
-/// Stand-in until the Summary tab is built (Step 17).
-private struct SummaryPlaceholder: View {
-    var body: some View {
-        ContentUnavailableView(
-            "Summary is on its way",
-            systemImage: "chart.bar.xaxis",
-            description: Text("Totals, insights and the monthly chart come in the next update. Log expenses in the Expenses tab for now.")
-        )
     }
 }
 
