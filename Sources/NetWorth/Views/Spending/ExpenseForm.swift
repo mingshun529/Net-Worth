@@ -17,6 +17,15 @@ struct ExpenseForm: View {
 
     private var isNew: Bool { !store.spending.expenses.contains { $0.id == draft.id } }
 
+    /// The amount for the text field: empty (showing the "0.00" hint)
+    /// until you type one, rather than a 0 you'd have to delete first.
+    private var amount: Binding<Decimal?> {
+        Binding(
+            get: { draft.amount == 0 ? nil : draft.amount },
+            set: { draft.amount = $0 ?? 0 }
+        )
+    }
+
     private var problem: String? {
         draft.amount > 0 ? nil : "Enter an amount"
     }
@@ -36,7 +45,7 @@ struct ExpenseForm: View {
                 ForEach(SpendingCurrency.allCases) { Text($0.code).tag($0) }
             }
             .pickerStyle(.segmented)
-            TextField("Amount (\(draft.currency.symbol))", value: $draft.amount, format: .lenientNumber, prompt: Text("0.00"))
+            TextField("Amount (\(draft.currency.symbol))", value: amount, format: .lenientNumber, prompt: Text("0.00"))
             DatePicker("Date", selection: $draft.date, in: ...Date.now.endOfDay, displayedComponents: .date)
             TextField("Note", text: $draft.note, prompt: Text("Grab to airport"))
 
