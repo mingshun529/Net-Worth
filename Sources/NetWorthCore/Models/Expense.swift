@@ -12,7 +12,7 @@ public enum SpendingCurrency: String, Codable, CaseIterable, Identifiable, Senda
 }
 
 /// One thing you paid for.
-public struct Expense: Identifiable, Codable, Hashable {
+public struct Expense: Identifiable, Codable, Hashable, Sendable {
     public var id: UUID
     public var date: Date
     /// What you paid, in `currency`. Always positive.

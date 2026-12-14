@@ -43,6 +43,8 @@ Expenses are logged in SGD or MYR. To show everything in ringgit, each SGD expen
 
 An expense from today, or one added while offline, uses the latest rate the app has as an estimate and gets its day's rate on the next refresh. Rates refresh with your stock prices, only if you've logged spending.
 
+Each month's summary works out your total, daily average and what the month is on track for, plus your **usual month**: the average of the last 6 months that have spending. Each category is compared with its usual amount. Up to 3 insights are picked: the category furthest above usual (20% or more), the category that dropped most vs last month (compared up to the same day while the month isn't over, so a half-finished month doesn't look like saving), and your largest expense.
+
 ## Bonds
 
 Describe a bond like your broker does: **face value** (what you get back at maturity), **coupon rate**, **maturity date**, and the **price you paid** per 100 of face value (you can type `98 9/32` or `98.28125`).
@@ -79,6 +81,9 @@ Sources/
 │   ├── Migrations/        Reads older save-file formats
 │   ├── Portfolio.swift    All items, totals, net worth
 │   ├── Spending.swift     Expenses and categories, and their rules
+│   ├── Spending+Rates.swift     SGD → MYR rate for each expense
+│   ├── Spending+Analysis.swift  Monthly totals, usual month, insights,
+│   │                      6-month chart bars
 │   ├── Portfolio+Stocks.swift    Realized, unrealized, total return
 │   ├── Portfolio+Insights.swift  Overview numbers: allocation, top
 │   │                      holdings, best/worst stock, interest
