@@ -51,6 +51,8 @@ struct RootView: View {
         .task {
             while !Task.isCancelled {
                 await store.refreshPricesIfStale(maxAge: Self.priceMaxAge)
+                // SGD → MYR rates for your spending (only if you've logged any).
+                await store.refreshExchangeRatesIfNeeded(maxAge: Self.priceMaxAge)
                 // Past prices for the charts: downloads only tickers not loaded yet.
                 await store.loadStockHistory()
                 try? await Task.sleep(for: .seconds(Self.priceMaxAge))

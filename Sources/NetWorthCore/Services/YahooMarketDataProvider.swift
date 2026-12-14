@@ -111,6 +111,12 @@ public final class YahooMarketDataProvider: MarketDataProvider {
         }
     }
 
+    /// Exchange rates (Yahoo tickers like "SGDMYR=X") keep 4 decimals;
+    /// everything else is rounded like a price.
+    static func rounding(for symbol: String) -> (Decimal) -> Decimal {
+        symbol.uppercased().hasSuffix("=X") ? { $0.roundedRate } : { $0.roundedPrice }
+    }
+
     static func parseQuote(_ data: Data, symbol: String) throws -> Quote {
         struct Response: Decodable {
             struct Chart: Decodable { let result: [Result]? }
@@ -133,10 +139,11 @@ public final class YahooMarketDataProvider: MarketDataProvider {
               let price = meta.regularMarketPrice
         else { throw MarketDataError.symbolNotFound(symbol) }
 
+        let round = rounding(for: symbol)
         return Quote(
             symbol: meta.symbol ?? symbol,
-            price: price.roundedPrice,
-            previousClose: (meta.previousClose ?? meta.chartPreviousClose)?.roundedPrice,
+            price: round(price),
+            previousClose: (meta.previousClose ?? meta.chartPreviousClose).map(round),
             currency: meta.currency,
             marketTime: meta.regularMarketTime.map { Date(timeIntervalSince1970: $0) }
         )
@@ -185,13 +192,14 @@ public final class YahooMarketDataProvider: MarketDataProvider {
                 .reduce(Decimal(1)) { $0 * $1.numerator / $1.denominator }
         }
 
+        let round = rounding(for: symbol)
         let times = result.timestamp ?? []
         let rawCloses = result.indicators.quote.first?.close ?? []
         var closes: [DailyClose] = []
         for (index, time) in times.enumerated() where index < rawCloses.count {
             guard let close = rawCloses[index] else { continue } // days with no trading
             closes.append(DailyClose(date: Date(timeIntervalSince1970: time),
-                                     close: (close * splitFactor(after: time)).roundedPrice))
+                                     close: round(close * splitFactor(after: time))))
         }
 
         let dividends = (result.events?.dividends.map { Array($0.values) } ?? [])

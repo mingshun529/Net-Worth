@@ -120,4 +120,12 @@ extension Decimal {
         NSDecimalRound(&result, &value, scale, .plain)
         return result
     }
+
+    /// Rounds an exchange rate to 4 decimals, e.g. 3.32514 → 3.3251.
+    public var roundedRate: Decimal {
+        var value = self
+        var result = Decimal()
+        NSDecimalRound(&result, &value, 4, .plain)
+        return result
+    }
 }
