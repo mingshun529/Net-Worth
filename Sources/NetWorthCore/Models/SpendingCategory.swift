@@ -1,7 +1,7 @@
 import Foundation
 
 /// A group for your spending, like Food or Transport. You can add your own.
-public struct SpendingCategory: Identifiable, Codable, Hashable {
+public struct SpendingCategory: Identifiable, Codable, Hashable, Sendable {
     /// The colours a category can have. Stored by name so the screens decide
     /// the exact shade (and it can look right in light and dark mode).
     public enum Color: String, Codable, CaseIterable, Sendable {
