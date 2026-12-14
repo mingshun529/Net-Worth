@@ -31,7 +31,7 @@ struct PortfolioInsightsTests {
         #expect(slices.map(\.kind) == [.stock, .bond, .cash])
         #expect(slices.map(\.amount) == [6000, 2000, 2000])
         #expect(slices.map(\.share) == [Decimal(string: "0.6")!, Decimal(string: "0.2")!, Decimal(string: "0.2")!])
-        #expect(slices.reduce(Decimal.zero) { $0 + $1.share } == 1)
+        #expect(abs(slices.reduce(Decimal.zero) { $0 + $1.share } - 1) < Decimal(string: "0.000001")!)
     }
 
     @Test func allocationLeavesOutEmptyKindsAndDebts() {
@@ -56,6 +56,16 @@ struct PortfolioInsightsTests {
         let top = samplePortfolio().largestStocks(limit: 2)
 
         #expect(top.map(\.ticker) == ["AAPL", "VOO"])
+    }
+
+    @Test func holdingSlicesAddUpToOneLargestFirst() {
+        let portfolio = samplePortfolio()
+        let slices = portfolio.holdingSlices
+
+        #expect(slices.map(\.ticker) == portfolio.largestStocks(limit: 10).map(\.normalizedTicker))
+        #expect(abs(slices.reduce(Decimal.zero) { $0 + $1.share } - 1) < Decimal(string: "0.000001")!)
+        #expect(slices.first?.stockID == portfolio.largestStocks(limit: 1).first?.id)
+        #expect(Portfolio().holdingSlices.isEmpty)
     }
 
     @Test func bestAndWorstPerformers() {

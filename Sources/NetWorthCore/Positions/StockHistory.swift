@@ -135,13 +135,14 @@ public struct StockHistoryLoader {
     /// Fetches past prices and dividends for every traded ticker (in
     /// parallel), from the first trade until `today`. Tickers that fail are
     /// listed in `failures`.
-    public func loadHistories(for portfolio: Portfolio, today: Date)
+    /// `extraTickers` (like SPY for comparing) are loaded over the same dates.
+    public func loadHistories(for portfolio: Portfolio, extraTickers: Set<String> = [], today: Date)
         async -> (histories: [String: PriceHistory], failures: [String: String])
     {
         let stocks = portfolio.stocks.filter { !$0.trades.isEmpty && !$0.normalizedTicker.isEmpty }
         guard let firstTrade = stocks.flatMap(\.trades).map(\.date).min() else { return ([:], [:]) }
         let start = Calendar.current.date(byAdding: .day, value: -7, to: firstTrade) ?? firstTrade
-        let tickers = Set(stocks.map(\.normalizedTicker))
+        let tickers = Set(stocks.map(\.normalizedTicker)).union(extraTickers)
 
         return await withTaskGroup(of: (String, Result<PriceHistory, Error>).self) { group in
             for ticker in tickers {

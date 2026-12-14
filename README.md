@@ -33,6 +33,10 @@ The **Performance** screen shows your total return (P&L curve) and your stocks' 
 
 Dividends are added automatically: the app downloads each stock's dividend history (with the price history) and works out what you received from the shares you held before each ex-dividend date. They're counted **after tax**: 30% by default (the US withholding rate without a tax treaty), changeable in **Settings** (⌘,). Dividends appear as "Auto" entries in each stock's trades; ones with an ex-date in the last 30 days show as "Coming soon" until they're likely paid.
 
+## Compare with the S&P 500 and Nasdaq 100
+
+The **Total return over time** chart can show what the same money would have made in an index fund: **SPY** (S&P 500) and **QQQ** (Nasdaq 100). Every buy is replaced by buying the same dollar amount of the fund on the same day, and every sell by selling the same dollar amount; the fund's dividends count after the same tax as yours. Switch each one on or off with the **Compare** checkboxes; the choice is saved. The line above the chart shows how far ahead or behind you are for the chosen range.
+
 ## Bonds
 
 Describe a bond like your broker does: **face value** (what you get back at maturity), **coupon rate**, **maturity date**, and the **price you paid** per 100 of face value (you can type `98 9/32` or `98.28125`).
@@ -60,7 +64,8 @@ Sources/
 │   ├── Positions/         Trades → position: PositionCalculator,
 │   │                      FIFO and average cost (strategy pattern);
 │   │                      StockHistory rebuilds past days for charts;
-│   │                      DividendSync adds dividends automatically
+│   │                      DividendSync adds dividends automatically;
+│   │                      Benchmark replays your trades in SPY / QQQ
 │   ├── Bonds/             BondMath (price ↔ yield, accrued interest, coupon
 │   │                      dates), YieldCurve + Treasury download (behind
 │   │                      the YieldCurveProvider protocol), BondPricer
@@ -107,4 +112,5 @@ Rules that keep it easy to maintain:
 - [x] Step 9: Charts: P&L curve and stocks value from your first trade, net worth curve
 - [x] Step 10: Automatic dividends after withholding tax, Settings window
 - [x] Step 11: Bonds with face value and price paid, valued daily from US Treasury rates
+- [x] Step 12: Compare your return with the S&P 500 and Nasdaq 100 (same money, same days)
 - [ ] Later: Compare with SPY/QQQ, import trades from a broker CSV, Settings and Keychain, bonds and rates, automatic bank balances

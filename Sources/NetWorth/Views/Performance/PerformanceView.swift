@@ -12,6 +12,15 @@ struct PerformanceView: View {
         return store.stockHistory.filter { $0.date >= start }
     }
 
+    /// The benchmarks switched on, cut to the same range as `points`.
+    private var benchmarkLines: [BenchmarkLine] {
+        let start = range.start(from: .now)
+        return store.shownBenchmarkLines.map { line in
+            BenchmarkLine(benchmark: line.benchmark,
+                          points: start.map { s in line.points.filter { $0.date >= s } } ?? line.points)
+        }
+    }
+
     private var snapshots: [NetWorthSnapshot] {
         guard let start = range.start(from: .now) else { return store.history.snapshots }
         return store.history.snapshots.filter { $0.date >= start }
@@ -45,9 +54,11 @@ struct PerformanceView: View {
                     emptyState
                 } else {
                     Panel(title: "Total return over time") {
-                        rangeSummary
+                        CompareToggles()
                     } content: {
-                        TotalReturnChart(points: points)
+                        let lines = benchmarkLines
+                        ReturnComparison(points: points, benchmarks: lines, range: range)
+                        TotalReturnChart(points: points, benchmarks: lines)
                     }
 
                     Panel(title: "Stocks: market value vs money invested") {
@@ -71,19 +82,6 @@ struct PerformanceView: View {
         .task { await store.loadStockHistory() }
     }
 
-    /// "+$1,234 in 3M": what the total return changed by over the range.
-    @ViewBuilder private var rangeSummary: some View {
-        if let first = points.first, let last = points.last {
-            let change = last.totalReturn - first.totalReturn
-            HStack(spacing: 6) {
-                PnLText(amount: change)
-                Text(range == .all ? "since \(first.date.formatted(.dateTime.month(.abbreviated).year()))" : "in \(range.rawValue)")
-                    .foregroundStyle(.secondary)
-            }
-            .font(.callout)
-        }
-    }
-
     private var netWorthNote: String {
         let start = store.history.first?.date.formatted(date: .abbreviated, time: .omitted) ?? "today"
         return "Net worth includes cash, bonds and debts, which have no past prices, so this chart "
@@ -104,14 +102,107 @@ struct PerformanceView: View {
 /// A small P&L curve for the Overview, linking to the Performance screen.
 struct ReturnTrendPanel: View {
     let points: [StockHistoryPoint]
+    var benchmarks: [BenchmarkLine] = []
     let onOpen: () -> Void
 
     var body: some View {
         Panel(title: "Total return over time") {
-            Button("Open Performance", action: onOpen)
-                .buttonStyle(.link)
+            HStack(spacing: 16) {
+                CompareToggles()
+                Button("Open Performance", action: onOpen)
+                    .buttonStyle(.link)
+            }
         } content: {
-            TotalReturnChart(points: points, height: 130, interactive: false)
+            ReturnComparison(points: points, benchmarks: benchmarks, range: .all)
+            TotalReturnChart(points: points, benchmarks: benchmarks, height: 130, interactive: false)
+        }
+    }
+}
+
+/// "Compare: ☑ S&P 500 ☑ Nasdaq 100". Remembered in your data file.
+struct CompareToggles: View {
+    @EnvironmentObject private var store: PortfolioStore
+
+    var body: some View {
+        HStack(spacing: 12) {
+            Text("Compare:").foregroundStyle(.secondary)
+            ForEach(Benchmark.allCases) { benchmark in
+                Toggle(benchmark.title, isOn: Binding(
+                    get: { store.portfolio.effectiveBenchmarks.contains(benchmark) },
+                    set: { store.setBenchmark(benchmark, shown: $0) }
+                ))
+                .toggleStyle(.checkbox)
+                .help("Show what the same money, bought and sold on the same days, would have made in \(benchmark.ticker).")
+            }
+        }
+        .font(.callout)
+    }
+}
+
+/// "You +$2,295 · S&P 500 +$1,323 (you're $972 ahead) · ..." over the range.
+struct ReturnComparison: View {
+    let points: [StockHistoryPoint]
+    let benchmarks: [BenchmarkLine]
+    let range: ChartRange
+
+    var body: some View {
+        if let first = points.first, let last = points.last {
+            let yours = change(first: first.totalReturn, last: last.totalReturn)
+            HStack(alignment: .top, spacing: 28) {
+                block(title: "You", color: .accentColor, amount: yours, note: nil)
+                ForEach(benchmarks) { line in
+                    if let theirs = change(line) {
+                        let gap = yours - theirs
+                        block(title: line.benchmark.title, color: line.benchmark.color, amount: theirs,
+                              note: Text(gap >= 0 ? "you're \(gap.currency) ahead" : "you're \((-gap).currency) behind")
+                                  .foregroundStyle(gap >= 0 ? Color.green : Color.red))
+                    }
+                }
+                Spacer(minLength: 0)
+                Text(range == .all ? "since \(first.date.formatted(.dateTime.month(.abbreviated).year()))" : "in \(range.rawValue)")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+        }
+    }
+
+    /// Over everything, the whole return (it starts from zero); over a
+    /// range, how much it changed during that range.
+    private func change(first: Decimal, last: Decimal) -> Decimal {
+        range == .all ? last : last - first
+    }
+
+    private func change(_ line: BenchmarkLine) -> Decimal? {
+        guard let first = line.points.first, let last = line.points.last else { return nil }
+        // A benchmark line that starts later than yours started from zero.
+        let startsTogether = first.date == points.first?.date
+        return range == .all || !startsTogether ? last.totalReturn : last.totalReturn - first.totalReturn
+    }
+
+    private func block(title: String, color: Color, amount: Decimal, note: Text?) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            HStack(spacing: 5) {
+                Circle().fill(color).frame(width: 7, height: 7)
+                Text(title).foregroundStyle(.secondary)
+            }
+            .font(.caption)
+            PnLText(amount: amount)
+                .font(.title3.weight(.semibold))
+            if let note {
+                note.font(.caption)
+            }
+        }
+        .lineLimit(1)
+        .fixedSize()
+    }
+}
+
+extension PortfolioStore {
+    /// The benchmarks switched on that have prices loaded.
+    var shownBenchmarkLines: [BenchmarkLine] {
+        portfolio.effectiveBenchmarks.compactMap { benchmark in
+            guard let points = benchmarkHistory[benchmark], !points.isEmpty else { return nil }
+            return BenchmarkLine(benchmark: benchmark, points: points)
         }
     }
 }

@@ -20,6 +20,8 @@ final class PortfolioStore: ObservableObject {
     @Published private(set) var isLoadingHistory = false
     /// Tickers whose past prices couldn't be loaded.
     @Published private(set) var historyFailures: [String: String] = [:]
+    /// The same money in each benchmark, day by day (matches `stockHistory`).
+    @Published private(set) var benchmarkHistory: [Benchmark: [BenchmarkPoint]] = [:]
     /// Dividends you qualified for that haven't been paid yet.
     @Published private(set) var upcomingDividends: [UpcomingDividend] = []
     /// The latest US Treasury yields, used to value Treasuries.
@@ -154,7 +156,9 @@ final class PortfolioStore: ObservableObject {
     /// unless `force` is set.
     func loadStockHistory(force: Bool = false) async {
         guard !isLoadingHistory else { return }
+        let benchmarkTickers = Set(Benchmark.allCases.map(\.ticker))
         let tickers = Set(portfolio.stocks.filter { !$0.trades.isEmpty }.map(\.normalizedTicker))
+            .union(benchmarkTickers)
         let missing = tickers.subtracting(priceHistories.keys)
         guard force || !missing.isEmpty else {
             rebuildStockHistory()
@@ -164,7 +168,7 @@ final class PortfolioStore: ObservableObject {
         isLoadingHistory = true
         defer { isLoadingHistory = false }
 
-        let result = await historyLoader.loadHistories(for: portfolio, today: now())
+        let result = await historyLoader.loadHistories(for: portfolio, extraTickers: benchmarkTickers, today: now())
         priceHistories.merge(result.histories) { _, new in new }
         historyFailures = result.failures
         // Dividends come with the price history: record them, then save.
@@ -187,6 +191,22 @@ final class PortfolioStore: ObservableObject {
             closes: priceHistories.mapValues(\.closes),
             today: now()
         )
+        let days = stockHistory.map(\.date)
+        benchmarkHistory = Dictionary(uniqueKeysWithValues: Benchmark.allCases.compactMap { benchmark in
+            guard let history = priceHistories[benchmark.ticker] else { return nil }
+            return (benchmark, BenchmarkSimulator.simulate(
+                trades: portfolio.stockCashFlowTrades, history: history,
+                taxRate: portfolio.effectiveDividendTaxRate, days: days
+            ))
+        })
+    }
+
+    /// Shows or hides a benchmark on the charts. Remembered in your data file.
+    func setBenchmark(_ benchmark: Benchmark, shown: Bool) {
+        var shownList = portfolio.effectiveBenchmarks.filter { $0 != benchmark }
+        if shown { shownList.append(benchmark) }
+        portfolio.comparedBenchmarks = Benchmark.allCases.filter(shownList.contains)
+        persist()
     }
 
     // MARK: Trades
